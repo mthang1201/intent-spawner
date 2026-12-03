@@ -2,7 +2,7 @@
 
 This document provides the streamlined experimental execution guide for **Intent- and Context-Aware Profile Recommendation for JupyterHub (Intent-Spawner)**.
 
-All legacy administrative gatekeeping (mandatory reviewer sign-offs, immutable SHA-256 seal invariants, synthetic split checks, and over-engineered hypothesis testing) has been simplified to directly serve the engineering and evaluation objectives of the Graduation Thesis.
+The [graduation thesis](latex/main.pdf) reports held-out recommendation quality and robustness, local resource and container experiments, and a synthetic cluster simulation. The [results index](../results_v5/README.md) documents archived runs and their evidence scope.
 
 ---
 
@@ -11,18 +11,18 @@ All legacy administrative gatekeeping (mandatory reviewer sign-offs, immutable S
 | Task | Execution Command | Expected Output |
 | :--- | :--- | :--- |
 | **Interactive Experiment Menu (E1-E5)** | `make experiments` or `python scripts/run_experiments.py` | Interactive CLI menu for E1..E5, mode selection (`local`/`llm`), automatic API key prompt |
-| **Core Logic Unit Tests** | `make test` | 80/80 unit tests pass (0.6s) |
+| **Core Logic Unit Tests** | `make test` | Runs the core recommender unit tests |
 | **E1 Benchmark v1 Evaluation** | `make eval-offline-local` | Evaluates P1 and P2 on `data/benchmark/v1/test.jsonl`, saves to `results_v5/protocol-v5.0.0/E1/run-e1-local` |
 | **E1 LLM Mode (Semantic extractor)** | `make eval-offline-llm` | Prompts for API key; saved to `results_v5/.../E1/run-e1-llm-<model-slug>` |
-| **Large-Scale Cluster Simulation (E4)** | `make simulate-large-cluster` | 50-node discrete-event cluster simulation from Alibaba PAI trace; saves figure & metrics |
-| **Cluster Trace FIFO Simulation (E4)** | `PYTHONPATH=. .venv/bin/python -m evaluation_v5.analysis.cluster_trace_simulator` | 30-seed bootstrap evaluation; exports CSV & JSON to `results_v5/` |
+| **Large-Scale Cluster Simulation (E4)** | `make simulate-large-cluster` | 50-node discrete-event simulation with synthetic arrivals |
+| **Cluster Trace FIFO Simulation (E4)** | `PYTHONPATH=. .venv/bin/python -m evaluation_v5.analysis.cluster_trace_simulator` | Separate Alibaba PAI batch-job timing proxy analysis |
 | **Run with Custom Dataset** | `make eval-dataset DATASET=path/to/dataset.yaml` | Evaluation report on the specified benchmark dataset |
-| **Natural Language Robustness Overview (E2)** | `make eval-robustness` | Analysis report on 68 variants and cross-lingual robustness |
-| **User Study Smoke Test (E3 Pilot)** | `make v5-user-study-smoke` | Verifies harness integrity and counterbalanced Latin square allocation flow |
+| **Natural Language Robustness Overview (E2)** | `make eval-robustness` | Summary of the development corpus. See the E2 section below for the held-out analysis. |
+| **Synthetic User Study Smoke Test (E3)** | `make v5-user-study-smoke` | Verifies harness integrity and counterbalanced Latin square allocation flow |
 | **Kubernetes Cluster Preflight Check (E4)** | `make v5-e4-preflight` | Confirms Kubernetes cluster readiness (OrbStack/Kind/K3s/Minikube) |
 | **E5 Image Storage Measurement (Storage)** | `PYTHONPATH=. .venv/bin/python -m evaluation_v5.image_storage --experiment storage --mode docker --stage development` | OCI layer deduplication and storage footprint report |
 | **E5 Image Functional Verification (Functional)** | `PYTHONPATH=. .venv/bin/python -m evaluation_v5.image_storage --experiment functional --recommendation-run results_v5/protocol-v5.0.0/E1/run-e1-local --mode docker --pull-policy missing` | Container startup and core library probe verification results |
-| **Compile Graduation Thesis PDF** | `make pdf` | Compiles full 114-page Vietnamese thesis to `docs/latex/main.pdf` via LuaLaTeX |
+| **Compile Graduation Thesis PDF** | `make pdf` | Compiles the graduation thesis to `docs/latex/main.pdf` with LuaLaTeX and BibTeX |
 
 ---
 
@@ -63,41 +63,29 @@ make eval-offline-llm
 ### 2. Experiment E2 — Natural Language Robustness (NL Robustness)
 Measures the stability of the Intent Extractor across paraphrases, colloquial phrasing, and cross-lingual Vietnamese/English queries.
 
-* **Method 1 (Built into E1):** The E1 runner automatically computes and exports the `Language Robustness Analysis (English vs Vietnamese)` table whenever multilingual queries are present in the dataset.
-* **Method 2 (Inspect the robustness dataset directly):**
+* **Held-out analysis:** Compare the three wording groups across 157 families.
+  ```bash
+  python scripts/run_experiments.py --experiment e2 --mode local \
+    --dataset-version benchmark-v1 --base-dir "$(mktemp -d)"
+  ```
+* **Development corpus summary:**
   ```bash
   make eval-robustness
   ```
 
 ---
 
-### 3. Experiment E3 — Human Usability Study (B0 vs P2 Protocol)
+### 3. Experiment E3 — Human Usability Protocol and Smoke Check
 
-> **Thesis Scope Note:** Experiment E3 provides the exploratory user-study protocol, terminal harness, and Latin square allocation methodology. In the finalized graduation thesis (`docs/latex`), formal empirical evaluation focuses on **Streams E1, E2, E4, and E5**, with large-cohort live user studies officially classified under **Future Work** (Chapter 5).
+The archived development pilot involved one participant and has status
+`INCOMPLETE`. A controlled B0-versus-P2 study remains future work. For the
+study design and readiness criteria, see the [E3 protocol](evaluation/PROTOCOL_V5_USER_STUDY.md).
 
-Evaluates practical usability and decision latency when data scientists select environments in the JupyterHub UI:
-* **B0 (Manual Selection):** Users manually browse dropdown menus to pick profile sizing and container images.
-* **P2 (Intent-Spawner):** Users enter free-form text describing their task; the system infers and recommends optimal configurations.
+```bash
+make v5-user-study-smoke
+```
 
-* **Evaluation Metrics:**
-  * **Selection Correctness:** Proportion of trials selecting an optimal environment satisfying task requirements.
-  * **Decision Time:** Time elapsed from task prompt presentation to launch confirmation (seconds).
-  * **Interaction Burden:** Number of modifications, click events, and overall completion rate.
-* **Testing Protocol & Execution (Integrated in `make experiments`):**
-  Run `make experiments`, select `3. [E3] Human Usability Study`. The menu supports 4 execution modes:
-  1. **`smoke` (Simulation Smoke Test):** Validates test harness integrity and counterbalanced Latin square allocation.
-  2. **`generate-plan` (Generate Participant Allocation Plan):** Generates participant allocation manifests with customizable sample size $N$ (6, 12, or 36).
-  3. **`trial-session` (Live Participant Session):** Terminal-guided trial execution across 8 tasks (2 warm-up, 6 measured), exposing participants to both B0 and P2 conditions, recording millisecond-accurate decision latency, and administering SEQ, 10-item SUS, and final preference questionnaires.
-  4. **`finalize` (Freeze & Statistical Analysis):** Fits Generalized Estimating Equations (GEE) models, computes SUS scores, generates figures, and exports reports to `results_v5/protocol-v5.0.0/E3/run-e3-observed/`.
-
-* **Manual CLI Commands:**
-  ```bash
-  # Generate allocation plan for 12 participants:
-  python -m evaluation_v5.user_study.runner generate-assignments benchmarks_v5/user-study-draft-v1.yaml --output-dir benchmarks_v5/protocol-v5-e3-assignment-target-12 --study-id e3-user-study --participant-count 12 --consent-version consent-v1 --seed 20260827
-
-  # Finalize results after collecting staging events:
-  PROTOCOL_V5_ALLOW_DIRTY=1 python -m evaluation_v5.user_study.runner finalize --run-id run-e3-observed --task-set benchmarks_v5/user-study-draft-v1.yaml --assignments benchmarks_v5/protocol-v5-e3-assignment-target-12/assignment-manifest.json --events results_v5/protocol-v5.0.0/E3/staging/events.jsonl --sessions results_v5/protocol-v5.0.0/E3/staging/sessions.jsonl --exclusions results_v5/protocol-v5.0.0/E3/staging/exclusions.jsonl --questionnaires results_v5/protocol-v5.0.0/E3/staging/questionnaires.jsonl --execution-status OBSERVED
-  ```
+This command runs a synthetic harness check.
 
 ---
 
@@ -115,9 +103,7 @@ Measures physical KubeSpawner resource utilization on a local Kubernetes cluster
    make v5-resource-efficiency-dry-run
    ```
 3. **Execute Physical Pod Measurements on Kubernetes:**
-   With the cluster running (`status: READY`), execute empirical workload benchmarks demonstrating:
-   * **Baseline Small:** Fails with Out Of Memory (OOM-Killed) on large dataset workloads.
-   * **Intent-Spawner (P2):** Correctly infers intent, provisions Medium/Large profiles, and achieves successful execution without excessive resource slack.
+   With the cluster running (`status: READY`), execute the workload benchmarks. The archived thesis run compares Static Large, P1 Catalog, P2 Catalog, and P2 Dynamic on one OrbStack node.
    ```bash
    PYTHONPATH=. .venv/bin/python -m evaluation_v5.resource execute \
      --result-dir results_v5/protocol-v5.0.0/E4/run-e4-observed \
@@ -129,13 +115,12 @@ Measures physical KubeSpawner resource utilization on a local Kubernetes cluster
 ---
 
 ### 5. Experiment E5 — Image Storage Footprint & Container Functional Validation
-Measures physical node storage utilization and functional compatibility across notebook container images:
+Measures compressed OCI layer sharing and tests selected software capabilities in digest-pinned images. Run `make e5-storage` to compare the 4-, 8-, and 16-image catalogs.
 * **Storage Optimization:** Evaluates OCI layer deduplication and layer-sharing ratios across notebook images (`scipy-data-science`, `pytorch-deep-learning`, `tensorflow-deep-learning`, `minimal-python`).
 * **Functional Compatibility:** Verifies container startup health and library capability fulfillment (Python, PyTorch, CUDA/GPU, TensorFlow).
 
 * **Evaluation Metrics:**
   * **Layer Deduplication Ratio:** Storage savings achieved by sharing shared base layers.
-  * **Container Startup Time:** Time to pull and instantiate the container runtime.
   * **Probe Success Rate:** Passing rate of in-container library health checks.
 * **Runtime Integration (Docker / OrbStack):**
   The runner automatically detects and binds to the Docker daemon or **OrbStack** Kubernetes cluster on macOS.
@@ -184,17 +169,15 @@ Measures physical node storage utilization and functional compatibility across n
 
 ---
 
-## 📌 Scope Summary of Experiments (E1 – E5)
+## Thesis Evidence Scope
 
-* **E1 (Recommendation Quality) & E2 (NL Robustness):** Core algorithmic validation verifying P2 retrieval accuracy and stability; executed and tabulated automatically via `make eval-offline`.
-* **E4 (Kubernetes Resource Telemetry):** Empirical infrastructure validation on physical Kubernetes nodes (OrbStack/Kind), evaluating cgroups resource envelopes and OOM prevention.
-* **E3 (Human Usability Study Protocol) & E5 (OCI Storage Footprint):** Extended usability evaluation protocol and OCI storage optimization analysis.
-
----
+- **E1 and E2** use 471 held-out requests from 157 Benchmark v1 families.
+- **E4** covers 800 physical Pod trials on one OrbStack node. The 50-node simulation uses synthetic demand and simplified admission policies.
+- **E5** covers functional checks on development cases and compressed OCI layer accounting across catalogs of 4, 8, and 16 images.
 
 ## 📁 Results Directory Layout
 
 * `results_v5/protocol-v5.0.0/E1/`: Contains `SUMMARY.md` (thesis results table), `summary_metrics.json` (machine-readable metrics), and `raw/` directory (individual trial provenance logs).
-* `results_v5/protocol-v5.0.0/E3/`: Contains user trial interaction event logs (decision latency, selection correctness).
+* `results_v5/protocol-v5.0.0/E3/`: Contains the synthetic smoke test and incomplete development pilot.
 * `results_v5/protocol-v5.0.0/E4/`: Contains resource allocation telemetry and cgroup metrics captured from physical Kubernetes pods.
 * `results_v5/protocol-v5.0.0/E5/`: Contains layer size deduplication profiles and container functional probe validation reports.

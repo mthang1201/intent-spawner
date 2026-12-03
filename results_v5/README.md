@@ -19,35 +19,40 @@ results_v5/
     │   ├── run-e1-local/              # Deterministic Local NLP Extractor (confusion, metrics, predictions)
     │   └── run-e1-llm-*/              # LLM Extractor partitions (e.g. gemini-3.5-flash-lite)
     ├── E2/                            # Natural Language Robustness
-    │   ├── run-e2-local/              # Robustness report across 68 linguistic variants
+    │   ├── run-e2-local/              # Held-out Benchmark v1 robustness report
     │   └── run-e2-llm-*/              # LLM Robustness evaluation
     ├── E3/                            # Human Usability Study (B0 vs P2)
     │   ├── staging/                   # Intermediate study event streams and sessions
     │   ├── run-e3-smoke/              # Synthetic harness validation & smoke checks
-    │   ├── run-e3-pilot/              # Initial pilot run
-    │   └── run-e3-observed/           # Final observed participant trial outcomes
+    │   ├── run-e3-pilot/              # Incomplete development pilot with one participant
+    │   └── run-e3-observed/           # Archived copy of the incomplete pilot
     ├── E4/                            # Kubernetes Resource Sizing & Pod Outcomes
     │   ├── run-e4-observed-local/     # Physical pod trials with local recommendations
     │   ├── run-e4-observed-llm-*/     # Physical pod trials with LLM recommendations
     │   └── *-analysis/                # Derived resource efficiency packages
     ├── E5/                            # Container Image Storage & Functionality
-    │   ├── run-e5-storage-orbstack/   # Image layer sharing & deduplication
+    │   ├── run-e5-storage-orbstack/   # Four-image layer accounting
+    │   ├── run-e5-storage-orbstack-scale16/ # Layer accounting at 4, 8, and 16 images
+    │   ├── run-e5-functional/         # Archived functional run used in the thesis
     │   └── run-e5-functional-orbstack/# Library probe validation in containers
     └── research-analysis/             # Cross-Experiment Thesis Claims & Adjudication
         ├── research-analysis-local-*/ # Local extractor thesis claim matrix & LaTeX tables
         └── research-analysis-llm-*/   # LLM extractor thesis claim matrix & LaTeX tables
 ```
 
-## Experiment Summary
+## Thesis Evidence
 
-| Stream | Focus | Primary Artifacts | Key Metrics |
-| :--- | :--- | :--- | :--- |
-| **E1** | Recommendation Quality | `baseline_benchmark_v1/SUMMARY.md`, `metrics.json` | Top-1 & Top-3 Profile/Image Match, Joint Acceptability, OOM Risk, Resource Waste |
-| **E2** | NL Robustness | `E2/run-e2-local/ROBUSTNESS_REPORT.md` | Variant Stability, Paraphrase Consistency, Multilingual (EN/VI) |
-| **E3** | Human Usability Study (Pilot) | `E3/run-e3-observed/USER_STUDY_REPORT.md` | Decision Time, Selection Correctness, Task Completion, SUS Score (Future Work in thesis) |
-| **E4** | Resource Allocation & Simulation | `cluster_simulation_summary.csv`, `figure_large_cluster_simulation.pdf` | OOM Cascades, Queuing Delay, Resource Utilization, Safe Envelopes |
-| **E5** | Image Footprint & Probes | `E5/run-e5-storage-orbstack/`, `E5/run-e5-functional-orbstack/` | Layer Deduplication Ratio, Pull Latency, Functional Probe Pass Rate |
-| **Research** | Thesis Synthesis | `thesis-results.md`, `claim-matrix.md`, `THREATS_TO_VALIDITY.md` | Formal Hypotheses H1–H8 Status across Local and LLM models |
+| Stream | Evidence scope | Artifacts |
+| --- | --- | --- |
+| E1 | Recommendation quality on 471 held-out requests from 157 Benchmark v1 families. | [Local results](protocol-v5.0.0/E1/run-e1-local/SUMMARY.md), [LLM results](protocol-v5.0.0/E1/run-e1-llm-gemini-3.5-flash-lite/SUMMARY.md) |
+| E2 | Canonical English, noisy English, and Vietnamese variants of the same held-out families. | [Local robustness report](protocol-v5.0.0/E2/run-e2-local/ROBUSTNESS_REPORT.md) |
+| E4 | 800 Pod trials on one OrbStack node across four allocation policies. | [Resource efficiency analysis](protocol-v5.0.0/E4/run-e4-observed-local-analysis/) |
+| E5 | Functional probes on 166 recommendations across 83 development cases. OCI layer accounting for catalogs of 4, 8, and 16 images. | [Functional run](protocol-v5.0.0/E5/run-e5-functional/), [storage report](protocol-v5.0.0/E5/run-e5-storage-orbstack-scale16/report/E5_IMAGE_STORAGE_REPORT.md) |
+| Cluster simulation | 50 modeled nodes and 23,732 synthetic sessions over 30 seeds. | [Per-seed results](cluster_simulation_results.json), [simulation methodology](../docs/reports/large_cluster_simulation_methodology.md) |
+
+The E3 archive contains a [synthetic smoke test](protocol-v5.0.0/E3/run-e3-smoke/report/USER_STUDY_REPORT.md)
+and an [incomplete development pilot with one participant](protocol-v5.0.0/E3/run-e3-pilot/report/USER_STUDY_REPORT.md).
+The controlled usability study remains future work in the [thesis](../docs/latex/main.pdf).
 
 ## Execution & Reproduction
 

@@ -10,9 +10,9 @@ Users express their analytical goals in natural language (English or Vietnamese)
 
 | System | Mode | Description | Research Role |
 | :--- | :--- | :--- | :--- |
-| **B0** | Manual Static | Standard JupyterHub dropdown selection (Small / Medium / Large static sizing). | Baseline comparator for cluster simulation (E4) and pilot usability exploration (E3). |
+| **B0** | Manual Static | Standard JupyterHub dropdown selection (Small / Medium / Large static sizing). | Static allocation comparator in the cluster simulation and manual comparator in the E3 study protocol. |
 | **P1** | Rule-Based | Deterministic keyword/heuristic profile and image matcher. | Zero-dependency baseline comparator for E1/E2. |
-| **P2 Local** | NLP Hybrid | **Proposed Method (Offline)**: Domain ontology + bilingual intent parser + BM25 & dense retrieval + deterministic constraint filtering. Zero API cost, ~1ms latency. | Primary proposed system evaluated across E1–E5. |
+| **P2 Local** | NLP Hybrid | **Proposed Method (Offline)**: Domain ontology + bilingual intent parser + BM25 & dense retrieval + deterministic constraint filtering. Runs locally without an external API. | Primary proposed recommender in the thesis. |
 | **P2 LLM** | LLM Hybrid | **Proposed Method (Semantic)**: Few-shot LLM semantic extractor (Gemini / OpenAI / Ollama) + hybrid retrieval + constraint filtering. | Evaluates semantic extraction under complex / ambiguous phrasing. |
 
 ---
@@ -87,34 +87,31 @@ bash scripts/port-forward.sh
 
 ### 1. Upstream Data Sources
 
-The evaluation benchmark is constructed from four diverse real-world datasets:
+Benchmark v1 draws workload descriptions from two code-generation datasets. The project builds its own resource and image labels.
 
 1. **DS-1000** ([arXiv:2211.11501](https://arxiv.org/abs/2211.11501)): 1,000 data science coding tasks spanning 7 libraries (`pandas`, `numpy`, `scipy`, `matplotlib`, `scikit-learn`, `pytorch`, `tensorflow`).
 2. **ARCADE** ([arXiv:2212.09248](https://arxiv.org/abs/2212.09248)): Real-world multi-turn Jupyter notebook natural language intents, supplemented with conversational Vietnamese translations.
-3. **DistilKaggle** ([Zenodo:10317389](https://zenodo.org/records/10317389)): ~542k Kaggle notebooks used to evaluate real-world vocabulary overlap and domain retrieval.
-4. **Alibaba PAI GPU Cluster Trace** ([alibaba/clusterdata](https://github.com/alibaba/clusterdata)): Multi-tenant GPU cluster traces used for discrete-event multi-tenancy simulation.
 
-### 2. Empirical Ground-Truth Labeling via Cgroups v2
+Supplementary analyses use separate inputs.
 
-Ground-truth resource profiles are **never annotated subjectively**. Instead, reference solutions are profiled inside isolated containers under Linux **cgroups v2** (`scripts/datasets/profile_workloads.py`), capturing peak anonymous memory (`anon_peak_mib`). With a $1.35\times$ safety headroom factor, workloads are assigned to the minimal safe tier:
+- **DistilKaggle** ([Zenodo:10317389](https://zenodo.org/records/10317389)): Reference for the supplementary vocabulary audit. The audited corpus contains 1,000 synthetic records with five distinct intent strings.
+- **Alibaba PAI GPU Cluster Trace** ([alibaba/clusterdata](https://github.com/alibaba/clusterdata)): Batch-job timing data used by a separate proxy-trace simulator.
 
-- **Small** (1 core, 384 MiB RAM): Peak anon memory $< 260\text{ MiB}$.
-- **Medium** (2 cores, 1,024 MiB RAM): Peak anon memory $260\text{ MiB} \le M < 730\text{ MiB}$.
-- **Large** (4 cores, 2,048 MiB RAM): Peak anon memory $730\text{ MiB} \le M < 1,490\text{ MiB}$.
+### 2. Resource Profile Labels
 
-Class balance is strictly enforced: no single image or profile tier exceeds $50\%$ of the benchmark, preventing majority-class shortcut learning.
+Reference profiles use Linux cgroups v2 measurements and workload completion across memory tiers. The benchmark takes the smallest tier that completes the profiled workload and raises it one tier where possible when peak memory exceeds 85% of the limit. Small accounts for 390 of the 471 held-out labels, so the evaluation also measures joint resource-profile and image selection.
 
 ### 3. Pre-Compiled Benchmark v1 (`data/benchmark/v1/`)
 
-The repository includes the standardized, leak-free Benchmark v1 split:
+Benchmark v1 contains 1,051 workload families. Each family contributes canonical English, noisy English, and Vietnamese requests.
 
-- `data/benchmark/v1/train.jsonl` (70% stratified training split)
-- `data/benchmark/v1/dev.jsonl` (15% validation split)
-- `data/benchmark/v1/test.jsonl` (15% confirmatory evaluation split)
+- `data/benchmark/v1/train.jsonl` (739 families, 2,217 requests)
+- `data/benchmark/v1/dev.jsonl` (155 families, 465 requests)
+- `data/benchmark/v1/test.jsonl` (157 families, 471 held-out requests)
 - `data/benchmark/v1/manifest.json` (Cryptographic SHA-256 digests and distribution stats)
 - `data/benchmark/v1/SCHEMA.md` (Detailed schema specification)
 
-Zero data leakage between train and test splits is guaranteed by connected-component family clustering.
+Connected-component clustering keeps related families and duplicate prompts together when assigning splits.
 
 ### 4. How to Regenerate or Extend Benchmark Data
 
@@ -158,7 +155,7 @@ python scripts/run_experiments.py
 Evaluates accuracy, acceptability, and safety (under-provisioning OOM risk vs over-provisioning resource waste) on `data/benchmark/v1/test.jsonl`:
 
 ```bash
-# Run P1 and P2 Local (Deterministic, zero API cost, ~1ms per sample):
+# Run P1 and P2 Local on the held-out requests:
 make eval-offline-local
 # or directly:
 PYTHONPATH=. .venv/bin/python scripts/evaluate_baseline_benchmark.py \
@@ -172,31 +169,31 @@ make eval-offline-llm
 
 ### Experiment E2: Natural Language Robustness
 
-Evaluates recommender stability under colloquial phrasing, typos, syntactic paraphrasing, and cross-lingual English vs Vietnamese prompts across 68 variants:
+Compares canonical English, noisy English, and Vietnamese variants across the 157 held-out families. The first command summarizes the archived development corpus. The second runs E2 with Benchmark v1.
 
 ```bash
+# Summarize the development corpus:
 make eval-robustness
-# or:
-python scripts/run_experiments.py --experiment e2
+
+# Analyze the Benchmark v1 wording groups in a fresh output directory:
+python scripts/run_experiments.py --experiment e2 --mode local \
+  --dataset-version benchmark-v1 --base-dir "$(mktemp -d)"
 ```
 
 ### Experiment E4: Resource Sizing & Multi-Tenancy Cluster Simulation
 
 #### Option 1: Large-Scale Discrete-Event Cluster Simulator (No Kubernetes required)
 
-Simulates 50 Kubernetes worker nodes (1,000 vCPU, 2,000 GB RAM, 100 GPUs) under empirical Alibaba PAI workload arrivals, comparing B0 (manual static large), P1 (rule-based), and P2 (Intent-Spawner):
+The thesis simulation models 50 nodes with synthetic demand and compares B0, P1, and P2 over 30 seeds. Its 23,732 sessions use generated arrivals and archived family-level memory measurements where available. Admission delay and OOM outcomes are modeled.
 
 ```bash
 # Run full multi-tenancy discrete-event simulation
 make simulate-large-cluster
 # or:
 PYTHONPATH=. .venv/bin/python scripts/simulate_large_cluster.py
-
-# Run FIFO queue trace simulator with 30-seed bootstrap confidence intervals
-PYTHONPATH=. .venv/bin/python -m evaluation_v5.analysis.cluster_trace_simulator \
-  --output-json results_v5/cluster_simulation_results.json \
-  --output-csv results_v5/cluster_simulation_summary.csv
 ```
+
+The separate [Alibaba PAI proxy analysis](docs/reports/cluster_simulation_assumptions.md) uses batch-job timing data.
 
 #### Option 2: Physical Kubernetes Pod Measurement (Requires local K8s cluster)
 
@@ -214,14 +211,17 @@ PYTHONPATH=. .venv/bin/python -m evaluation_v5.resource execute \
 
 ### Experiment E5: Container Image Storage & Functional Validation
 
-Measures image layer deduplication, pull latencies, and validates container startup functionality with library probes (`python`, `torch`, `cuda`, `tensorflow`):
+The thesis measures compressed OCI layer deduplication for catalogs of 4, 8, and 16 images. It reports executable software-capability probes separately on development cases.
 
 ```bash
 # Dry-run mode (runs on any laptop without Docker daemon):
 PYTHONPATH=. .venv/bin/python -m evaluation_v5.image_storage --experiment storage --mode dry-run --stage development
 PYTHONPATH=. .venv/bin/python -m evaluation_v5.image_storage --experiment functional --recommendation-run results_v5/protocol-v5.0.0/E1/run-e1-local --mode dry-run
 
-# Physical Docker / OrbStack mode (spawns containers and executes probes):
+# Measure compressed OCI layer sharing across 4, 8, and 16 images:
+make e5-storage
+
+# Run the four-image accounting and container probes with Docker:
 PYTHONPATH=. .venv/bin/python -m evaluation_v5.image_storage --experiment storage --mode docker --stage development
 PYTHONPATH=. .venv/bin/python -m evaluation_v5.image_storage --experiment functional --recommendation-run results_v5/protocol-v5.0.0/E1/run-e1-local --mode docker --pull-policy missing
 ```
@@ -241,10 +241,10 @@ After running experiments, results, metrics, and visualization artifacts are aut
 | **E1 Confusion Plots** | `results_v5/baseline_benchmark_v1/confusion_p1.png`<br>`results_v5/baseline_benchmark_v1/confusion_p2.png` | Visual confusion matrices for Small, Medium, and Large profile prediction. |
 | **E1 Predictions** | [`results_v5/baseline_benchmark_v1/predictions.jsonl`](results_v5/baseline_benchmark_v1/predictions.jsonl) | Per-sample model predictions and ground-truth comparisons. |
 | **E2 Robustness** | [`results_v5/protocol-v5.0.0/E2/run-e2-local/ROBUSTNESS_REPORT.md`](results_v5/protocol-v5.0.0/E2/run-e2-local/ROBUSTNESS_REPORT.md) | Linguistic variant and multilingual (EN vs VI) robustness report. |
-| **E4 Cluster Simulation** | [`results_v5/cluster_simulation_summary.csv`](results_v5/cluster_simulation_summary.csv)<br>[`results_v5/cluster_simulation_results.json`](results_v5/cluster_simulation_results.json) | Multi-seed throughput, queuing delay, OOM cascades, and resource utilization. |
-| **E4 Simulation Figure** | `docs/latex/figures/figure_large_cluster_simulation.pdf` | Publication-ready multi-panel figure comparing B0, P1, and P2 cluster dynamics. |
+| **Cluster Simulation** | [Thesis simulation results](docs/latex/figures/large_cluster_simulation_metrics.json) | Modeled concurrency, admission delay, and OOM outcomes under synthetic demand. |
+| **E4 Simulation Figure** | `docs/latex/figures/figure_large_cluster_simulation.pdf` | Peak concurrent sessions under B0, P1, and P2 across 30 seeds. |
 | **E4 Resource Report** | [`benchmarks_v5/oracle/report/E4_RESOURCE_REPORT.md`](benchmarks_v5/oracle/report/E4_RESOURCE_REPORT.md) | Physical cgroup v2 envelope analysis and telemetry summaries. |
-| **E5 Storage & Probes** | `results_v5/protocol-v5.0.0/E5/run-e5-storage-orbstack/`<br>`results_v5/protocol-v5.0.0/E5/run-e5-functional-orbstack/` | Layer deduplication profiles and container probe execution outcomes. |
+| **E5 Storage & Probes** | [Storage report](results_v5/protocol-v5.0.0/E5/run-e5-storage-orbstack-scale16/report/E5_IMAGE_STORAGE_REPORT.md) and [functional probe artifacts](results_v5/protocol-v5.0.0/E5/run-e5-functional/) | Compressed layer deduplication and executable capability checks. |
 
 ### Automated Report Synthesis
 
@@ -260,7 +260,7 @@ make research-analysis
 
 ### 📄 Compiling Graduation Thesis PDF
 
-The repository includes the complete Vietnamese graduation thesis source in `docs/latex/`. You can compile the finalized 114-page PDF document with LuaLaTeX and BibTeX via:
+The English-language [graduation thesis PDF](docs/latex/main.pdf) documents E1, E2, E4, E5, and the cluster simulation. A controlled human usability study remains future work. Build the PDF with LuaLaTeX and BibTeX.
 
 ```bash
 make pdf
@@ -276,5 +276,5 @@ make pdf
 - [**Dataset Standardization Report**](docs/reports/DATASET_STANDARDIZATION_REPORT.md): Provenance, cgroups v2 methodology, and verification audit.
 - [**Benchmark v1 Schema**](data/benchmark/v1/SCHEMA.md): Formal data fields and definitions for the evaluation split.
 - [**System Architecture**](docs/ARCHITECTURE.md): Recommender design, preview state machine, and hybrid retrieval index.
-- [**Cluster Simulation Assumptions**](docs/reports/cluster_simulation_assumptions.md): Methodology for PAI trace scaling and discrete-event queuing.
+- [**Thesis Cluster Simulation**](docs/reports/large_cluster_simulation_methodology.md) describes the synthetic arrivals, modeled policies, and measured inputs.
 - [**Interactive Demo Script**](docs/DEMO_SCRIPT.md): Walkthrough script for live demonstrations.

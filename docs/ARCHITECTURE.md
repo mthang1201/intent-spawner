@@ -159,15 +159,12 @@ and [dynamic sizing](DYNAMIC_PROFILE_GENERATION.md) have dedicated operational g
 
 ## 6. Evidence Status
 
-Experiments E1–E5 and cross-experiment research analysis have been executed and
-tracked under `results_v5/protocol-v5.0.0/`. The harness supports both local
-deterministic regex extraction and LLM semantic extraction, storing outputs
-in dedicated partitioned directories (e.g., `run-e1-local`, `run-e1-llm-*`).
-Results for the 4 core thesis streams (E1 recommendation quality, E2 robustness,
-E4 Kubernetes resource sizing, E5 image storage & functional probes) alongside
-E3 usability pilot protocols are fully recorded with their manifests, metrics,
-and synthesis reports. (In the finalized graduation thesis, live-cohort usability
-trials are categorized as Future Work).
+The thesis reports Benchmark v1 recommendation quality and robustness (E1/E2),
+single-node Kubernetes resource measurement (E4), container probes and OCI
+layer accounting (E5), and synthetic cluster admission modeling. The
+[results index](../results_v5/README.md) records each evidence scope. The
+E3 archive includes a synthetic smoke test and an incomplete development
+pilot with one participant. A controlled usability study remains future work.
 
 Historical Protocol-v4 evidence and P2 integration evaluation remain
 historical/formative evidence. Their samples, comparators, and RQ numbering must
@@ -188,15 +185,12 @@ analysis follows its participant/task pairing; B0 has no ranking metrics.
 
 The backend is implemented. Research boundaries to keep in mind:
 
-- Executed E1-E5 evidence: The evaluation harness under `evaluation_v5/` and
-  runner `scripts/run_experiments.py` have executed the benchmark matrix, user
-  study, cluster resource profiling, and image probes, tracked under `results_v5/`.
-  Follow the [v5 isolation contract](evaluation/PROTOCOL_V5_DATA_ISOLATION.md)
-  for any further external confirmatory splits; sealed cases must never enter
-  implementation or tuning.
-- Real B0-versus-P2 sessions under the [E3 study contract](evaluation/PROTOCOL_V5_USER_STUDY.md),
-  retaining privacy and declared crossover pairing (results recorded in `run-e3-observed`). E3 corresponds to v5 RQ3.
-- Eligible cluster and oracle evidence for E4/E5 (recorded in `run-e4-observed-*` and `run-e5-*-orbstack`).
+- Follow the [v5 isolation contract](evaluation/PROTOCOL_V5_DATA_ISOLATION.md)
+  for further confirmatory splits and keep sealed cases out of implementation
+  and tuning.
+- Future B0-versus-P2 usability trials follow the [E3 study contract](evaluation/PROTOCOL_V5_USER_STUDY.md).
+- The archived E4 and E5 runs cover single-node trials, container probes, and
+  compressed layer accounting. Production-scale execution remains open.
 - Documented resolution of any integrity/provenance issues found once
   experiments are executed. Any correction must be a separate linked artifact;
   original source evidence and contradictory results stay preserved.

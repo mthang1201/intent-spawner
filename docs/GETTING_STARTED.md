@@ -1,10 +1,8 @@
 # Getting Started
 
-Start with the Protocol-v5 experiments (E1-E5 under `evaluation_v5/`). Each one
-is just "run it, get results": there is no freeze/audit gate or human-review
-approval step blocking execution anymore. Demo deployment and synthetic
-benchmarks are separate workflows and do not supply missing research results.
-Run commands from the repository root.
+Use this guide to reproduce the graduation thesis experiments, run software
+checks, or deploy the demo. The [thesis](latex/main.pdf) reports E1, E2, E4, E5,
+and a cluster simulation with synthetic arrivals. Run commands from the repository root.
 
 ## Quick Navigation
 
@@ -55,12 +53,13 @@ The recommended entry point to run or reproduce experiments E1–E5 is:
 make experiments
 # or: python scripts/run_experiments.py
 
-# Direct offline evaluations (E1 on Benchmark v1):
-make eval-offline-local   # Local NLP mode (zero API cost, ~1ms)
+# Direct offline evaluations (E1 on the Benchmark v1 test split):
+make eval-offline-local   # Local NLP mode
 make eval-offline-llm     # LLM semantic extractor mode
 
-# Natural language robustness analysis (E2):
-make eval-robustness
+# Held-out language robustness analysis (E2):
+python scripts/run_experiments.py --experiment e2 --mode local \
+  --dataset-version benchmark-v1 --base-dir "$(mktemp -d)"
 
 # Large-scale multi-tenancy cluster simulation (E4):
 make simulate-large-cluster
@@ -68,7 +67,7 @@ make simulate-large-cluster
 # Cross-experiment claim adjudication & synthesis:
 make research-analysis
 
-# Compile the graduation thesis document (114 pages PDF):
+# Compile the graduation thesis PDF:
 make pdf
 ```
 
@@ -93,10 +92,10 @@ external, isolation-verified dataset (see `evaluation_v5/isolation.py` and
 `--dataset`/`PROTOCOL_V5_CONFIRMATORY_DATASET`) — this check exists to prevent
 train/confirmatory-split data leakage, not to gate approval.
 
-E3 (user study) was executed as an exploratory pilot run (with multi-user live
-cohorts classified as Future Work in the thesis), and E4/E5 cluster runs need a
-disposable Kubernetes cluster; see the module-specific `--help` output for
-each experiment's exact requirements.
+E4 Pod trials use a disposable Kubernetes cluster. E5 functional probes can
+run with Docker. E3 has a synthetic smoke test and an archived exploratory
+pilot with one participant. A controlled user study remains future work. See
+the [results index](../results_v5/README.md) for evidence status.
 
 ## Path A: Local Synthetic Benchmark & Unit Tests
 

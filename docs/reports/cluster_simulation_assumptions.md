@@ -1,5 +1,7 @@
 # Discrete-Event Cluster Simulation Assumptions & Empirical Provenance
 
+> This report covers the separate Alibaba PAI batch-job proxy run. For the synthetic-arrival simulation used in the thesis, see the [thesis simulation methodology](large_cluster_simulation_methodology.md).
+
 ## 1. Overview
 This report documents the exact boundary between **empirically measured evidence** and **methodological simulation assumptions** for the cluster scheduling multi-tenancy evaluation in Protocol-v5.
 

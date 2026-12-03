@@ -15,17 +15,17 @@ data/
         └── test.jsonl       # Confirmatory evaluation split (15% stratified clusters)
 ```
 
-## Dataset Origins
+## Benchmark v1 Sources
 
 - **DS-1000** ([arXiv:2211.11501](https://arxiv.org/abs/2211.11501)): Code generation problems across Pandas, NumPy, Scipy, Matplotlib, Scikit-learn, PyTorch, and TensorFlow.
 - **ARCADE** ([arXiv:2212.09248](https://arxiv.org/abs/2212.09248)): Multi-turn Jupyter notebook natural language intents, extended with conversational Vietnamese variants.
-- **DistilKaggle** ([Zenodo:10317389](https://zenodo.org/records/10317389)): Real-world Kaggle notebook retrieval corpus.
-- **Alibaba PAI GPU Cluster Trace** ([alibaba/clusterdata](https://github.com/alibaba/clusterdata)): Trace arrivals for discrete-event cluster simulation.
+
+The supplementary vocabulary audit and cluster simulations use separate inputs.
 
 ## Labeling Methodology
 
-Ground-truth profiles (`small`, `medium`, `large`) are derived from **empirical cgroups v2 resource measurements** under isolated container execution (`scripts/datasets/profile_workloads.py`).Workloads are assigned to the minimal safe profile that accommodates execution without triggering Out-Of-Memory (OOM) termination.
+Reference profiles (`small`, `medium`, `large`) use Linux cgroups v2 measurements from isolated workload execution. The benchmark starts with the smallest tier that completes the workload and allows one tier of headroom when peak memory exceeds 85% of its limit. Benchmark v1 contains 1,051 families. The held-out split contains 471 requests from 157 families.
 
-## Zero Data Leakage
+## Split Isolation
 
 All splits are generated using connected-component disjoint-set clustering (`evaluation_v5/dataset_pipeline/split_unified_benchmark.py`). All variants originating from the same problem family or identical prompts are strictly partitioned into the same split. Cross-split duplicate count: **0**.
