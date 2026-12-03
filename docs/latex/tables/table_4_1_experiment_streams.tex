@@ -1,22 +1,14 @@
-\begin{table}[ht]{Evaluation streams, evaluated constructs, and empirical scope across project milestones}
+\begin{table}[ht]{Evaluation activities and their scope}
 \label{tab:experiment-streams}
-\centering
-\small
-\begin{tabular}{>{\raggedright\arraybackslash}p{2.0cm}>{\raggedright\arraybackslash}p{4.8cm}>{\raggedright\arraybackslash}p{7.2cm}}
+\centering\small
+\begin{tabular}{p{2.0cm}p{4.2cm}p{7.0cm}}
 \toprule
-Stream & Evaluated construct & Empirical evidence scope \\
+Stream & Question & Evidence \\
 \midrule
-\multicolumn{3}{l}{\textbf{Graduation Internship Scope (Core PoC Evaluation)}} \\
-\midrule
-E1 & Recommendation quality & Offline algorithmic ranking and constraint satisfaction on development benchmark (11 paired families) \\
-E5 & Image capability \& functionality & Sandboxed container capability probes (166 recommendations) and OCI layer storage deduplication (4 approved images) \\
-PoC Deploy & PoC integration \& deployment verification & End-to-end verification of successful Pod spawning adhering to selected profile on local Kubernetes cluster (OrbStack) \\
-\midrule
-\multicolumn{3}{l}{\textbf{Graduation Thesis Roadmap (Future Evaluation Scope)}} \\
-\midrule
-E4 (Extended) & Large-scale resource profiling \& cluster simulation & Multi-node cluster simulation (50 nodes driven by real trace, 24,000 sessions) and physical Pod resource envelope profiling \\
-E2 & Prompt \& language robustness & Extended cross-lingual perturbation robustness across canonical, informal, and Vietnamese prompt variations \\
-E5 (Extended) & Multi-scale catalog \& storage scaling & Multi-scale catalog expansion and OCI layer deduplication across 8 and 16 approved images \\
+E1 & Recommendation quality & 83 development descriptions from 18 families. The paired estimates use 11 effective families. \\
+E2 & Wording variation & English and Vietnamese variants from the same development corpus. \\
+E4 & Pod completion & 800 trials covering 20 workload families and four policies on one OrbStack node. \\
+E5 & Software and storage & Runtime checks on eligible recommendations and layer accounting for four approved images. \\
 \bottomrule
 \end{tabular}
 \end{table}

@@ -1,4 +1,16 @@
-\chapter{Prototype design and implementation}
+\chapter{Proposed Method}
+\label{chap:proposed_method}
+
+\section{Overview}
+\label{sec:proposed_overview}
+
+The prototype turns a workload description into a candidate profile and image pair. Figure~\ref{fig:p2_architecture} shows the recommendation path and the boundary between reviewing a candidate and applying a launch configuration.
+
+\begin{figure}[ht]{Overview of the proposed P2 intent-aware recommendation and execution architecture}
+\centering
+\includegraphics[width=0.95\textwidth]{figures/figure_3_1_p2_architecture.pdf}
+\label{fig:p2_architecture}
+\end{figure}
 
 \section{Inputs and environment catalog}
 
@@ -6,13 +18,27 @@ The extension accepts a short workload description, optional code context and re
 
 Consider a user who supplies the code fragment \texttt{import pandas} and a minimum memory requirement. The local parser can extract the package name from the import and represent the memory requirement as a lower bound. The request supplies no direct measurement of peak memory or execution time. Preserving that distinction matters when interpreting the resulting suggestion.
 
-\section{From a description to a recommendation}
+\input{tables/table_3_2_catalog_profiles}
+
+\section{Structured intent and candidate retrieval}
 
 The local extractor uses deterministic parsing rules to produce a structured intent. Fields describe required libraries, prohibited features and explicit resource bounds when the input supplies them. The local path runs without an external language-model service. An optional language-model extractor uses the same structured interface and provides a comparison in the development evaluation.
 
+\input{tables/table_3_1_structured_intent}
+
 The recommender turns the structured intent into a catalog query and obtains two candidate lists. BM25 searches the text associated with each entry. The dense channel searches its vector representation. With the default equal weights, an entry at rank \(r\) in either list receives a contribution of \(1/(60+r)\) to its fusion score. An entry retrieved by both channels receives both contributions \cite{rrf}. This rank-based calculation allows the two searches to contribute without requiring their raw scores to share a scale.
 
+\begin{figure}[ht]{Hybrid candidate retrieval pipeline combining sparse lexical and dense semantic channels with Reciprocal Rank Fusion}
+\centering
+\includegraphics[width=0.98\textwidth]{figures/figure_3_2_hybrid_retrieval_pipeline.pdf}
+\label{fig:p2_retrieval_pipeline}
+\end{figure}
+
+\section{Constraint filtering and ranking}
+
 The next stage checks each candidate against the extracted requirements. For example, an image containing pandas may satisfy the software requirement while its paired profile falls below the explicit memory minimum. The filter can discard that pair and retain the same image paired with a larger profile. The recommender then ranks feasible candidates using preferences and resource cost. Its decisions depend on the quality of the extracted requirements and the accuracy of the catalog metadata.
+
+\input{tables/table_3_3_hard_constraints}
 
 \section{Preview, confirmation and launch}
 

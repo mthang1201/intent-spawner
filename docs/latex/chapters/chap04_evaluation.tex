@@ -1,5 +1,11 @@
 \chapter{Prototype evaluation}
 
+\section{Evaluation setup}
+
+The internship evaluation follows three parts of the prototype. The development requests provide feedback on recommendation quality and wording variation. Local Kubernetes trials compare execution outcomes under different resource settings. Image checks examine software capabilities and compressed layer reuse. Table~\ref{tab:experiment-streams} summarizes the evidence available for these questions.
+
+\input{tables/table_4_1_experiment_streams}
+
 \section{Recommendation on development requests}
 
 The development benchmark contains 83 descriptions drawn from 18 workload families. Several descriptions express the same task in different words. The family is therefore the unit used to summarize recommendation quality. The paired comparison uses the 11 families with effective paired outcomes. It compares the rule-based recommender (P1), the proposed local pipeline (P2 Local) and the optional language-model configuration (P2 LLM).
@@ -9,6 +15,12 @@ The primary measure, \texttt{JointAccept@1}, asks whether the first recommendati
 \input{tables/table_4_2_e1_quality_results}
 
 The component measures help explain why a single score gives an incomplete account. P2 Local achieved higher image acceptability than P1 (87.3\% versus 63.6\%), while P1 achieved higher profile acceptability (83.6\% versus 74.1\%). The evaluation recorded constraint violations for P2 Local at 21.8\%. A filter acting on extracted requirements can still miss a condition present in the reference description. This is a practical reason to retain user review.
+
+\subsection{Retrieval channel comparison}
+
+An archived development ablation compares candidates retrieved by BM25, dense retrieval and reciprocal rank fusion before the hard-constraint filter runs. At rank three, average recall was 83.4\% for BM25, 57.7\% for dense retrieval and 69.1\% for the hybrid list. BM25 also led at ranks one and five in this comparison. Exact package names are one plausible reason for that result on a small software catalog. The ablation addresses which relevant candidates appear in a list. The end-to-end comparison additionally reflects intent extraction, filtering and the ordering of feasible pairs.
+
+\subsection{Variation in request wording}
 
 The wording check used the full development corpus. P2 Local returned an acceptable first pair for 14 of the 27 English descriptions and 20 of the 56 Vietnamese descriptions. These are descriptive counts from unequally sized groups of related prompts. An evaluation on independently authored descriptions would be needed to assess behaviour with new users.
 
@@ -24,11 +36,25 @@ The archived resource experiment ran on one OrbStack Kubernetes node. Twenty wor
 
 Of the 800 trials, 770 completed successfully and 30 ended with an out-of-memory termination (Figure~\ref{fig:podoutcomes}). The fixed Large allocation and P2 Catalog each completed all 200 trials. P1 Catalog encountered 20 memory failures. P2 Dynamic, an exploratory policy that adjusts resource settings, encountered ten. These outcomes apply to the tested workloads and node. Repeating a family ten times provides information about execution under those conditions while keeping workload diversity fixed at 20 families.
 
+\input{tables/table_4_4_e4_pod_outcomes}
+
 \section{Software capability and image storage}
+
+\subsection{Functional checks}
 
 The container checks used the 83 development descriptions and the images recommended by P1 and P2, giving 166 recommendations. Catalog metadata covered the required capabilities for 58 of the 83 P1 cases and 70 of the 83 P2 cases. The executable checks provided a runtime verdict for 65 P1 cases and 76 P2 cases. All eligible cases passed their required checks. Several recommendations can use the same image and capability, so a case-level pass count can exceed the number of distinct probes.
 
+\subsection{Compressed OCI layer accounting}
+
 The four-image catalog also provides a small example of layer reuse. Summing the compressed layer sizes in each image manifest counts a shared blob once for every occurrence. Counting each digest once gives the unique compressed total. The logical sum was 10.61~GiB and the unique total was 7.68~GiB, a difference of 2.93~GiB (27.61\%). These figures describe compressed OCI content on Linux/ARM64. Actual node disk usage also depends on the runtime and its local cache.
+
+\input{tables/table_4_6_e5_layer_storage}
+
+\begin{figure}[ht]{Pairwise shared layer storage heatmap (GiB) among the four approved container images, highlighting substantial layer inheritance between data science and deep learning environments.}
+\centering
+\includegraphics[width=0.72\textwidth]{figures/figure_c_pairwise_reuse_bytes.png}
+\label{fig:e5_pairwise_reuse}
+\end{figure}
 
 \section{Limits of the evaluation}
 

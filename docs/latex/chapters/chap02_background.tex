@@ -1,18 +1,34 @@
 \chapter{Background}
 
-\section{Starting a notebook server}
+\section{JupyterHub}
 
-A notebook combines executable code, its output and explanatory text in one document \cite{kluyver}. JupyterHub gives each user access to a notebook server and delegates the work of starting it to a spawner \cite{jupyterhub-concepts,jupyterhub-spawners}. In a Kubernetes deployment, KubeSpawner constructs the Pod specification for the server \cite{kspawner}. The configuration selected at launch therefore affects both the software that the user can import and the resources available during execution.
+A Jupyter notebook combines executable code, its output and explanatory text \cite{kluyver}. JupyterHub provides a multi-user service for notebook servers \cite{jupyterhub}. The Hub manages user sessions, the proxy routes traffic and the spawner starts the notebook server. Figure~\ref{fig:jhub_architecture} shows these roles.
 
-Kubernetes uses resource requests when deciding where a Pod can run. A memory limit sets a boundary for execution. An application that exceeds it may be terminated even if its Pod was successfully scheduled \cite{k8sresources}. Administrators can expose a few named profiles to users while retaining control over the underlying requests and limits. A profile name such as \emph{Small} has meaning within the deployment that defines it.
+\begin{figure}[H]{Subsystem architecture of JupyterHub showing the Hub, Configurable HTTP Proxy, Spawner, and single-user notebook servers \cite{jupyterhub-concepts}}
+\centering
+\includegraphics[width=0.52\textwidth]{images/jupyterhub_architecture.png}
+\label{fig:jhub_architecture}
+\end{figure}
 
-\section{Images and software requirements}
+JupyterHub also provides an abstract Spawner interface for starting, polling, and stopping single-user notebook servers \cite{jupyterhub-spawners}. Different spawner implementations can use different execution backends, including local operating system processes, container runtimes, and Kubernetes clusters. In a Kubernetes deployment, KubeSpawner creates each user's notebook server as a dedicated Kubernetes workload \cite{kspawner,z2jh}. A spawner can also expose configuration options through the JupyterHub spawn form. Such options may represent CPU and memory allocations, container images, or a predefined combination of settings called a profile. JupyterHub's documentation explicitly describes profiles as a mechanism through which users can select a bundle of configuration settings for their notebook server \cite{jupyterhub-spawners}. A profile therefore provides an abstraction between low-level infrastructure configuration and user choice. Rather than requiring users to understand the exact Kubernetes resource specification, an administrator can define a small set of named environments such as \emph{Small}, \emph{Medium}, and \emph{Large}. The user then selects the environment that appears appropriate for the workload. However, manual selection often imposes substantial cognitive burden and decision difficulty on users who lack infrastructure expertise \cite{jameson}, underscoring the need for assistive decision-support mechanisms in complex choice environments \cite{parasuraman}. This mechanism provides an important foundation for automated environment recommendation. The recommendation problem can be formulated as selecting one of a finite set of administrator-defined environments rather than generating arbitrary infrastructure configurations dynamically.
 
-A container image supplies the runtime and libraries for the notebook. An image digest identifies a specific version of that environment. The prototype uses catalog entries that refer to approved digests. This lets it present a readable image name to the user while resolving the selection to a specific image at launch.
+\section{Kubernetes execution model}
 
-Images can share layers. Two catalog entries may provide different libraries while referring to some of the same compressed blobs in their OCI manifests \cite{oci,dockerlayers}. Counting unique layer digests is therefore useful for estimating how much distinct compressed content a catalog contains. Checking whether a particular library works requires running it inside the selected image.
+Kubernetes runs single-user servers in Pods. The image defines the server's software environment, while the Pod specification sets its resource requests and limits. The scheduler uses requests to decide where a Pod can run. Memory demand above a container's limit can lead to an out-of-memory termination after scheduling \cite{k8sresources}. Named profiles give users a manageable set of configurations and give administrators a place to define those values.
 
-\section{Finding candidates in a small catalog}
+\section{Notebook container images}
+
+A container image packages the software environment required to execute a workload, encompassing the base operating system runtime, language interpreters, scientific libraries, machine-learning frameworks, and supporting system packages \cite{oci}. As shown in Figure~\ref{fig:container_layers}, container images follow a layered filesystem architecture where immutable, content-addressed read-only layers are stacked together, and a thin read-write layer is added at runtime when a container is instantiated \cite{dockerlayers}. This layered design enables efficient image distribution and local layer sharing across diverse notebook configurations, as empirical analyses of container workloads and image registries demonstrate significant redundancy and reuse potential across layer stacks \cite{anwar,harter}.
+
+\begin{figure}[htbp]{Layered container image architecture with stacked read-only layers and a top read-write container layer \cite{dockerlayers}}
+\centering
+\includegraphics[width=0.52\textwidth]{images/container_layers.png}
+\label{fig:container_layers}
+\end{figure}
+
+The prototype resolves each software choice to an approved image digest. Counting unique compressed blobs in the corresponding OCI manifests provides one way to examine layer reuse. The functional checks in Chapter 4 address a separate property by running selected library operations inside the images.
+
+\section{From workload descriptions to catalog entries}
 
 A workload description may name a package directly or describe a task in ordinary language. BM25 ranks catalog entries by lexical evidence, including matches on distinctive package names \cite{bm25}. Dense retrieval represents the query and each catalog entry as vectors, which allows related descriptions to be retrieved even when they use different words \cite{sentencebert}. Reciprocal rank fusion combines the positions returned by the two searches \cite{rrf}.
 
