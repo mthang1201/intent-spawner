@@ -1,17 +1,25 @@
-\begin{table}[ht]{Observed E4 Kubernetes Pod execution outcomes across 800 trials (OrbStack environment)}
+\begin{table}[ht]{Pod outcomes and resource metrics by policy}
 \label{tab:e4-results}
 \centering
 \small
-\begin{tabular}{p{2.8cm}rrrp{2.4cm}r}
+\setlength{\tabcolsep}{3.6pt}
+\begin{tabular}{lrrrrrr}
 \toprule
-Allocation Condition & Trials & Success Rate & OOM & RAM Avg (MiB) & CPU Avg (m) \\
+ & & & \multicolumn{2}{c}{Mean request} & \multicolumn{2}{c}{Mean usage (completed)} \\
+\cmidrule(lr){4-5} \cmidrule(lr){6-7}
+Condition & Completed & OOM & RAM (MiB) & CPU (m) & Peak RAM (MiB) & CPU (m) \\
 \midrule
-P1 Catalog & 200 & 90.0\% (180/200) & 20 & 16.5 & 578.4 \\
-P2 Catalog & 200 & 100.0\% (200/200) & 0 & 174.8 & 831.1 \\
-P2 Dynamic & 200 & 95.0\% (190/200) & 10 & 88.5 & 905.7 \\
-Static Large & 200 & 100.0\% (200/200) & 0 & 174.8 & 1005.1 \\
+P1 Catalog & 180/200 (90.0\%) & 20 & 281.6 & 120 & 16.5 & 587.7 \\
+P2 Catalog & 200/200 (100.0\%) & 0 & 857.6 & 670 & 174.8 & 907.5 \\
+P2 Dynamic & 190/200 (95.0\%) & 10 & 1280.0 & 1100 & 88.5 & 1006.7 \\
+Static Large & 200/200 (100.0\%) & 0 & 1536.0 & 1500 & 174.8 & 1005.6 \\
 \midrule
-Total / Aggregate & 800 & 96.3\% (770/800) & 30 & --- & --- \\
+Total & 770/800 (96.3\%) & 30 & --- & --- & --- & --- \\
 \bottomrule
 \end{tabular}
+
+\vspace{0.4em}
+\begin{minipage}{0.95\textwidth}\footnotesize
+Request means include all trials. Usage means include completed Pods only. CPU is expressed in millicores (m).
+\end{minipage}
 \end{table}

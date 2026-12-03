@@ -64,15 +64,15 @@
 
 % Inputs
 \node[querybox] (query) {\textbf{User Workload}\\\textit{"Train PyTorch on 1.5GB CSV with GPU"}};
-\node[querybox, right=of query] (intent) {\textbf{Structured Intent $I$}\\Task: \texttt{model\_training}\\Framework: \texttt{pytorch}\\GPU: \texttt{required}};
+\node[querybox, right=of query] (intent) {\textbf{Structured Intent $I$}\\Task: \texttt{machine\_learning}\\Framework: \texttt{pytorch}\\GPU: \texttt{required}};
 
 % Branching Queries
 \node[rankbox, above right=0.5cm and 1.0cm of intent] (sparse_q) {\textbf{Sparse Query $q_s$}\\Keywords, tokens,\\framework names};
-\node[rankbox, below right=0.5cm and 1.0cm of intent] (dense_q) {\textbf{Dense Vector $\phi(I)$}\\Sentence-BERT\\semantic embedding};
+\node[rankbox, below right=0.5cm and 1.0cm of intent] (dense_q) {\textbf{Dense Vector $\phi(I)$}\\Hashed text features\\384 coordinates};
 
 % Retrievers & Indexes
-\node[indexbox, right=1.0cm of sparse_q] (sparse_idx) {\textbf{BM25 Lexical}\\\textbf{Retriever}\\\small Inverted Index};
-\node[indexbox, right=1.0cm of dense_q] (dense_idx) {\textbf{Dense Semantic}\\\textbf{Retriever}\\\small Vector Similarity};
+\node[indexbox, right=1.0cm of sparse_q] (sparse_idx) {\textbf{BM25 Lexical}\\\textbf{Retriever}\\\small Term Counts};
+\node[indexbox, right=1.0cm of dense_q] (dense_idx) {\textbf{Vector}\\\textbf{Retriever}\\\small Vector Similarity};
 
 % Intermediate Rankings
 \node[rankbox, right=0.9cm of sparse_idx] (sparse_rank) {\textbf{Sparse Ranking $L_s$}\\Candidate ranks\\$r_s(c)$};
@@ -111,7 +111,7 @@
 % Group Boxes
 \begin{scope}[on background layer]
     \node[group, fit=(sparse_q) (sparse_idx) (sparse_rank), label={[grouplabel]north west:Sparse Channel (Exact Technical Lexicon)}] (g_sparse) {};
-    \node[group, fit=(dense_q) (dense_idx) (dense_rank), label={[grouplabel]north west:Dense Channel (Semantic Generalization \& Paraphrase)}] (g_dense) {};
+    \node[group, fit=(dense_q) (dense_idx) (dense_rank), label={[grouplabel]north west:Dense Channel (Hashed Text Features)}] (g_dense) {};
 \end{scope}
 
 \end{tikzpicture}

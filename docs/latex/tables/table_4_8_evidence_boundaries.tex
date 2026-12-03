@@ -1,16 +1,13 @@
-\begin{table}[ht]{Empirical evidence boundaries and unsupported extrapolations across experiment streams}
-\label{tab:evidence-boundaries}
-\centering
-\small
-\begin{tabular}{p{2.8cm}p{5.4cm}p{5.8cm}}
+\begin{table}[ht]{Evidence and limitations by experiment}
+\label{tab:evidence-boundaries}\centering\small
+\begin{tabular}{lp{5.5cm}p{6cm}}
 \toprule
-Experiment stream & Supported empirical observation & Not established by available data \\
+Stream & Observed quantity & Generalization limit \\
 \midrule
-E1 / E2 & Recommendation quality and linguistic robustness on Benchmark v1 (471 cases across 157 families) and DistilKaggle (1,000 queries) & Confirmatory superiority in single-turn top-1 exact matches over rule-based fallbacks \\
-E4 Physical & 800 Pod trials (770 successes, 30 OOM events across 4 conditions) across 20 workload families on Kubernetes & Universal OOM avoidance guarantee across arbitrary unprofiled workloads \\
-E4 Simulation & 50-node cluster multi-tenancy simulation driven by Alibaba PAI GPU workload trace arrival/duration proxies & Physical bare-metal execution of 50 simultaneous hardware nodes or live multi-tenant notebook traffic \\
-E5 Functional & All 65 (P1) and 76 (P2) eligible executed container probes passed & General runtime correctness for unverified library stacks \\
-E5 Storage & OCI compressed layer deduplication across scales 4, 8, and 16 (27.61\%, 30.55\%, and 37.06\% savings) & Confirmatory recommendation accuracy at scales 8 and 16, or realized node filesystem savings beyond content-addressed layer blobs \\
+E1/E2 & Agreement with project labels & Three variants per family and a strong small-profile majority \\
+E4 trials & Outcomes of 20 workload families on one node & Memory peaks depend on workload and input size \\
+E4 simulation & Placement under prescribed policies & Arrival process, GPU demand and OOM outcomes are modeled \\
+E5 & Executed operations and compressed layer bytes & No full application test or measurement of unpacked node storage \\
 \bottomrule
 \end{tabular}
 \end{table}

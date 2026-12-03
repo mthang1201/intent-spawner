@@ -9,6 +9,7 @@
 \usepackage{amssymb}
 \usepackage{xcolor}
 \usepackage{listings}
+\urlstyle{same}
 \usepackage[noEnd=false,indLines=true]{algpseudocodex}
 \tikzset{algpxIndentLine/.style={draw=black, line width=0.5pt}}
 \definecolor{codegreen}{rgb}{0,0.5,0}
@@ -49,62 +50,57 @@
 \year{2026}
 \supervisor{Dr. Hoang Xuan Tung}
 \makecovers
-\addcontentsline{toc}{chapter}{Abstract}
 \begin{preamble}{Abstract}
-JupyterHub provides a flexible platform for interactive computing, but selecting an appropriate computational environment remains a manual configuration task. Users are typically required to understand available resource profiles, software environments, and notebook images before starting a session. As the number and diversity of available environments increase, manual selection can introduce unnecessary configuration effort and may result in unsuitable resource or software choices. This thesis investigates the use of workload intent and context to assist users in selecting an appropriate JupyterHub environment while preserving administrator-defined resource and deployment policies.
+\addcontentsline{toc}{chapter}{Abstract}
+JupyterHub provides a shared platform for interactive computing, allowing users to access isolated notebook environments. However, choosing a suitable notebook configuration can be difficult when users are unsure how much memory a workload needs or which software dependencies it requires. Inappropriate selection may lead to workload failures due to insufficient resources or inefficient resource allocation due to overprovisioning.
 
-The problem addressed in this thesis is the selection of a suitable resource profile and notebook environment from a bounded, administrator-managed catalog based on a user's natural-language workload description. The objective is not to allow an automated model to generate arbitrary Kubernetes configurations, but to determine whether natural-language intent can be transformed into a structured representation, used to retrieve relevant approved environments, and subsequently filtered and ranked according to explicit technical constraints. A further objective is to establish a system architecture in which recommendation remains explainable, policy-bounded, reproducible, and subject to user confirmation before deployment.
+This thesis presents Intent Spawner, a JupyterHub extension for context-aware recommendation of resource profiles and container images. The proposed system translates natural-language workload descriptions into structured requirements using deterministic local natural language processing or an optional large language model. It employs a hybrid retrieval approach combining BM25, dense retrieval, and Reciprocal Rank Fusion to identify relevant resource profile--container image pairs from an administrator-approved catalog. Hard-constraint filtering, deterministic ranking, and policy validation are subsequently applied before presenting recommendations for user confirmation.
 
-The proposed approach, implemented as Intent-Spawner, combines structured intent extraction, hybrid information retrieval, deterministic constraint evaluation, and trusted catalog resolution. A user's workload description is converted into a schema-validated structured intent containing task characteristics, software requirements, resource constraints, and preferences. Candidate environments are then retrieved using two complementary retrieval channels: BM25-based sparse retrieval for exact technical terminology and dense semantic retrieval for semantically related workload descriptions. Their ranked results are combined using Reciprocal Rank Fusion (RRF). Retrieved candidates are subsequently evaluated against hard constraints, including GPU availability, minimum CPU and memory requirements, dataset size, and forbidden features. Candidates that violate hard constraints are excluded before deterministic preference ranking is applied.
+The proposed system is evaluated through five experiments encompassing offline evaluation, live Kubernetes execution, and trace-driven cluster simulation. On 471 held-out requests, the local approach includes the preferred profile--image pair among its top three recommendations in 73.5\% of cases, compared with 26.3\% for the single-choice rule-based baseline, although its first-choice acceptance rate remains lower. In live Kubernetes experiments, the proposed catalog-based approach reduces average memory requests by 44.2\% compared with static large-profile allocation while maintaining full workload completion. Additional experiments demonstrate improved software compatibility coverage and suggest potential gains in resource efficiency and concurrent session capacity under simulated cluster conditions.
 
-The resulting recommendation is resolved through an administrator-owned candidate catalog rather than allowing the recommendation model to directly specify an image or Kubernetes resource configuration. Approved notebook images are identified by immutable digest-pinned references, while resource profiles are restricted to administrator-defined configurations. A preview and confirmation mechanism binds the displayed recommendation to the authenticated user and to a single-use, time-limited token. The JupyterHub pre-spawn hook validates this state before applying the selected configuration, without performing new recommendation or model inference during pod creation. The system was evaluated through controlled experiments covering recommendation behavior, system integration, resource-related measurements, and environment functionality. The evaluation distinguishes workload families as the semantic experimental unit and separates repeated executions used for stability analysis from independent recommendation cases.
+These findings support the feasibility of intent-based environment recommendation as a decision-support mechanism for JupyterHub. Rather than replacing user decisions entirely, the proposed extension provides a ranked list of policy-valid configurations, balancing workload requirements, resource efficiency, and administrative control.
 
-The experimental evaluation examined recommendation quality and linguistic robustness on Benchmark v1 (471 test cases across 157 families with empirical Linux cgroups v2 ground truth), resource outcomes across 800 physical Kubernetes Pod trials on OrbStack and a 50-node cluster multi-tenancy simulation under Alibaba PAI GPU traces across 30 seeds (Stream E4), and image capability through deterministic probes and OCI layer accounting across catalog scales of 4, 8, and 16 approved images (Stream E5, achieving 27.61\% to 37.06\% deduplication savings). In multi-candidate discovery, P2 Local achieved 73.46\% Candidate Accuracy@3 and 81.32\% Profile Accuracy@3 (+47.13\% gain over rule heuristics), while P2 LLM Mode achieved 27.39\% Candidate Accuracy@1 and 79.19\% JointAccept@1. Linguistic robustness evaluation demonstrated consistent stability across Canonical English, Informal/Noisy text, and localized Vietnamese queries ($|\Delta| \le 1.28\%$). The evaluation also established the functional integration of recommendation preview, policy validation, user confirmation, and pre-spawn application within JupyterHub, including enforcement of approved profiles and digest-pinned images.
-
-These results indicate that intent-aware environment selection can be integrated into JupyterHub while maintaining a separation between language-based recommendation and authoritative infrastructure configuration. Hybrid retrieval provides a mechanism for combining exact technical vocabulary with semantic similarity, whereas deterministic constraints prevent soft relevance signals from overriding explicit resource or policy requirements. The architecture therefore provides a bounded form of decision support in which natural-language interaction reduces configuration effort without transferring deployment authority to the recommendation model.
-
-\textbf{Keywords:} JupyterHub, Kubernetes, Workload Intent, Resource Profile Recommendation, Hybrid Information Retrieval, Constraint-Based Selection, Notebook Environments.
+\textbf{Keywords:} JupyterHub, Kubernetes, context-aware recommendation, resource allocation, intent extraction, hybrid retrieval.
 \end{preamble}
-\addcontentsline{toc}{chapter}{Authorship}
 \begin{preamble}{Authorship}
+\addcontentsline{toc}{chapter}{Authorship}
 I hereby declare that the work contained in this thesis is of my own and has not been previously submitted for a degree or diploma at this or any other higher education institution. To the best of my knowledge and belief, the thesis contains no materials previously published or written by another person except where due reference or acknowledgement is made.\par\vspace{1cm}
 Signature: \rule{6cm}{0.4pt}
 \end{preamble}
-\addcontentsline{toc}{chapter}{Acknowledgements}
 \begin{preamble}{Acknowledgements}
-I would like to express my sincere gratitude to my thesis supervisor, Dr. Hoang Xuan Tung, for guidance, critical feedback, and encouragement throughout the development and evaluation of this work. I am also grateful to the lecturers and staff of the Faculty of Information Technology, for the technical and academic foundation that made this project possible.
+\addcontentsline{toc}{chapter}{Acknowledgements}
+I would like to express my sincere gratitude to my thesis supervisor, Dr. Hoang Xuan Tung, for guidance, critical feedback, and encouragement throughout the development and evaluation of this work. I am also grateful to the lecturers and staff of the Faculty of Information Technology for the technical and academic foundation that made this project possible.
 
-I would also like to thank my friends, and family for their valuable discussions, encouragement, and practical support throughout this iterative process. I take full responsibility for any remaining errors, limitations, or interpretation choices in this thesis.
+I would also like to thank my friends and family for their valuable discussions, encouragement, and practical support throughout this iterative process. I take full responsibility for any remaining errors, limitations, or interpretation choices in this thesis.
 \end{preamble}
 \begin{contentlisting}
+\begingroup
+\setlength{\parskip}{0pt}
+\setstretch{1.1}
 \tableofcontents
-\addcontentsline{toc}{chapter}{List of Figures}
+\endgroup
+\addcontentsline{toc}{chapter}{List of figures}
 \listoffigures
-\addcontentsline{toc}{chapter}{List of Tables}
+\addcontentsline{toc}{chapter}{List of tables}
 \listoftables
-\addcontentsline{toc}{chapter}{List of Algorithms}
+\addcontentsline{toc}{chapter}{List of algorithms}
 \listofalgorithms
 \addcontentsline{toc}{chapter}{Abbreviations}
 \begin{contentlistingsection}{Abbreviations}
 \begin{tabular}{ll}
 API & Application Programming Interface\\
-AST & Abstract Syntax Tree\\
 BM25 & Best Matching 25\\
 cgroups & Control Groups (Linux kernel telemetry and resource isolation)\\
 CPU & Central Processing Unit\\
-DFA & Deterministic Finite Automaton\\
 GPU & Graphics Processing Unit\\
-HCI & Human-Computer Interaction\\
 IR & Information Retrieval\\
 LLM & Large Language Model\\
-MRR & Mean Reciprocal Rank\\
-nDCG & Normalized Discounted Cumulative Gain\\
 OCI & Open Container Initiative\\
 OOM & Out of Memory\\
-Pod & Atomic Kubernetes execution unit\\
 RRF & Reciprocal Rank Fusion\\
+RAM & Random Access Memory\\
+UUID & Universally Unique Identifier\\
 TTL & Time to Live\\
-VPA & Vertical Pod Autoscaler\\
 \end{tabular}
 \end{contentlistingsection}
 \end{contentlisting}
@@ -113,6 +109,13 @@ VPA & Vertical Pod Autoscaler\\
 \input{chapters/chap03_method}
 \input{chapters/chap04_evaluation}
 \input{chapters/chap05_conclusion}
+\clearpage
 \addcontentsline{toc}{chapter}{References}
+\begingroup
+\setstretch{1.2}
+\interlinepenalty=10000\relax
 \bibliography{references}
+\endgroup
+\appendix
+\input{chapters/appendix_supplementary}
 \end{document}

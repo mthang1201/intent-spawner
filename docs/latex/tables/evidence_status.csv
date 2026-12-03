@@ -1,5 +1,5 @@
 stream,stage,status,scope
-E1-E2,benchmark,OBSERVED,Benchmark v1 (471 test cases across 157 families) and DistilKaggle (1000 queries)
-E4,cluster observation & simulation,OBSERVED,800 Pod trials (OrbStack cgroups v2) and 50-node cluster trace simulation
+E1-E2,benchmark,OBSERVED,Benchmark v1 (471 test cases across 157 families) and supplementary synthetic corpus (1000 records; five distinct intents)
+E4,cluster observation & simulation,OBSERVED_AND_SIMULATED,800 Pod trials (OrbStack cgroups v2) and synthetic arrivals on 50 simulated nodes
 E5 functional,container verification,OBSERVED,17 probe specifications and 166 evaluated recommendations
-E5 storage,manifest accounting,OBSERVED,four approved images on linux/arm64 with 27.61% layer deduplication
+E5 storage,manifest accounting,OBSERVED,linux/arm64 catalog prefixes of 4/8/16 images with 27.61%/30.55%/37.06% repeated compressed bytes

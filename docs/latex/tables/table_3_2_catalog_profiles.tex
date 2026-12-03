@@ -1,20 +1,17 @@
-\begin{table}[ht]{Administrator-defined resource profiles and approved notebook images}
-\label{tab:candidate_catalog_spec}
-\centering\footnotesize
-\begin{tabular}{p{2.5cm}p{2.2cm}p{2.2cm}p{2.2cm}p{4.2cm}}
+\begin{table}[ht]{Resource profiles and declared image capabilities}
+\label{tab:candidate_catalog_spec}\centering\small
+\begin{tabular}{lrrrr}
 \toprule
-\textbf{Profile Name} & \textbf{CPU Request} & \textbf{CPU Limit} & \textbf{RAM Limit} & \textbf{Default Target Workloads} \\
+Profile & CPU request (m) & CPU limit (m) & RAM request (MiB) & RAM limit (MiB) \\
 \midrule
-\texttt{small}  & 0.1 cores (100m) & 0.5 cores (500m) & 384 MiB & Lightweight script execution, education \\
-\texttt{medium} & 0.5 cores (500m) & 1.0 cores (1000m)& 1024 MiB (1 GiB) & Data exploration, tabular processing \\
-\texttt{large}  & 1.5 cores (1500m)& 2.0 cores (2000m)& 2048 MiB (2 GiB) & Classical ML training, deep learning \\
-\midrule
-\textbf{Image ID} & \textbf{Display Name} & \textbf{Digest Pinning (Immutable OCI)} & \textbf{Key Pre-installed Capabilities} \\
-\midrule
-\texttt{minimal-python}   & Minimal Python       & \texttt{sha256:a153ceb...} & Python, JupyterLab, shell utilities \\
-\texttt{scipy-data-science}& SciPy Data Science  & \texttt{sha256:1a91a69...} & NumPy, pandas, SciPy, scikit-learn \\
-\texttt{pytorch-deep-learning}& PyTorch Deep Learning & \texttt{sha256:69c7282...} & PyTorch, torchvision, torchaudio, CUDA \\
-\texttt{tensorflow-deep-learning}& TensorFlow DL   & \texttt{sha256:25ddc4f...} & TensorFlow, Keras, CUDA user-space \\
+Small & 100 & 500 & 256 & 384 \\
+Medium & 500 & 1000 & 768 & 1024 \\
+Large & 1500 & 2000 & 1536 & 2048 \\
+\midrule \multicolumn{2}{l}{Image identifier} & \multicolumn{3}{l}{Examples of declared capabilities} \\
+\multicolumn{2}{l}{\texttt{minimal-python}} & \multicolumn{3}{l}{Python, JupyterLab} \\
+\multicolumn{2}{l}{\texttt{scipy-data-science}} & \multicolumn{3}{l}{NumPy, pandas, SciPy, scikit-learn} \\
+\multicolumn{2}{l}{\texttt{pytorch-deep-learning}} & \multicolumn{3}{l}{PyTorch, CUDA user-space libraries} \\
+\multicolumn{2}{l}{\texttt{tensorflow-deep-learning}} & \multicolumn{3}{l}{TensorFlow, Keras, CUDA user-space libraries} \\
 \bottomrule
 \end{tabular}
 \end{table}

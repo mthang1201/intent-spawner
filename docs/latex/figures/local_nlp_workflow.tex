@@ -1,0 +1,23 @@
+\begin{tikzpicture}[
+  font=\small,
+  node distance=6mm,
+  nlpbox/.style={draw=blue!60!black, fill=blue!5, rounded corners=3pt,
+    text width=43mm, minimum height=35mm, align=center, inner sep=5pt},
+  flow/.style={->, semithick, draw=blue!60!black}
+]
+\node[nlpbox] (request) {\textbf{Workload request}\\[3pt]
+  \textquotedblleft Use pandas without a GPU and with at least 1 GiB of memory\textquotedblright\\[2pt]
+  Optional code and size hint};
+\node[nlpbox, right=of request] (extract) {\textbf{Local NLP rules}\\[3pt]
+  Normalize text\\
+  Split into clauses\\
+  Match entities and cues\\
+  Parse resource minima};
+\node[nlpbox, right=of extract, draw=teal!65!black, fill=teal!6] (intent) {
+  \textbf{\texttt{StructuredIntent}}\\[3pt]
+  Library: \texttt{pandas} required\\
+  GPU: forbidden\\
+  Memory: at least 1 GiB};
+\draw[flow] (request) -- (extract);
+\draw[flow] (extract) -- (intent);
+\end{tikzpicture}

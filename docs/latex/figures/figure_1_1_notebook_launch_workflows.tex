@@ -1,0 +1,40 @@
+\begingroup
+\setstretch{1}
+\begin{tikzpicture}[
+    launch box/.style={
+        draw=black!55, fill=black!3, rounded corners=2pt,
+        text width=5.8cm, minimum height=0.62cm, inner sep=3pt,
+        align=center, font=\small
+    },
+    assisted/.style={launch box, draw=blue!50!black, fill=blue!5},
+    shared/.style={launch box, text width=8cm},
+    branch title/.style={font=\small\bfseries, align=center},
+    flow/.style={->, thick, draw=black!70}
+]
+    \node[branch title] at (-3.25,0) {JupyterHub baseline (B0)};
+    \node[branch title] at (3.25,0) {JupyterHub with Intent Spawner};
+
+    \node[assisted] (describe) at (3.25,-0.68)
+        {Describe the workload};
+    \node[assisted, below=2.8mm of describe] (recommend)
+        {Recommend an approved pair\\(profile and image)};
+    \node[assisted, below=2.8mm of recommend] (review)
+        {Confirm or choose manually};
+    \coordinate (manual column) at (-3.25,0);
+    \node[launch box] (manual) at (manual column |- recommend)
+        {Select a profile from the\\administrator-defined list};
+    \draw[flow] (describe) -- (recommend);
+    \draw[flow] (recommend) -- (review);
+
+    \coordinate (axis) at (0,0);
+    \node[shared, anchor=north, yshift=-5mm] (spawner) at (axis |- review.south)
+        {KubeSpawner creates the Pod specification};
+    \node[shared, below=2.8mm of spawner] (kubernetes)
+        {Kubernetes schedules and starts the Pod};
+    \draw[flow] (manual.south) |- ([xshift=-2.25cm,yshift=0.16cm]spawner.north)
+        -- ([xshift=-2.25cm]spawner.north);
+    \draw[flow] (review.south) |- ([xshift=2.25cm,yshift=0.16cm]spawner.north)
+        -- ([xshift=2.25cm]spawner.north);
+    \draw[flow] (spawner) -- (kubernetes);
+\end{tikzpicture}
+\endgroup

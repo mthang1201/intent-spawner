@@ -1,19 +1,23 @@
-\begin{table}[ht]{Observed E2 linguistic robustness metrics across prompt variations on Benchmark v1 (471 cases, 157 per class)}
+\begin{table}[ht]{Recommendation quality by prompt variant}
 \label{tab:e2-results}
 \centering
 \small
+\setlength{\tabcolsep}{4pt}
 \begin{tabular}{lcccccc}
 \toprule
-& \multicolumn{2}{c}{P1 Baseline} & \multicolumn{2}{c}{P2 Local (Deterministic)} & \multicolumn{2}{c}{P2 LLM (Gemini 3.5 Flash-Lite)} \\
+& \multicolumn{2}{c}{P1 Baseline} & \multicolumn{2}{c}{P2 Local} & \multicolumn{2}{c}{P2 LLM} \\
 \cmidrule(lr){2-3} \cmidrule(lr){4-5} \cmidrule(lr){6-7}
-Variant Class & Cand Acc@1 & Joint Accept & Cand Acc@1 & Joint Accept & Cand Acc@1 & Joint Accept \\
+Variant Class & Acc@1 & JointAcc & Acc@1 & JointAcc & Acc@1 & JointAcc \\
 \midrule
 Canonical EN & 25.48\% & 84.08\% & 22.29\% & 66.88\% & 26.75\% & 79.62\% \\
 Informal / Noisy EN & 26.11\% & 84.08\% & 24.84\% & 64.97\% & 26.11\% & 78.34\% \\
-Vietnamese (Localized) & 27.39\% & 84.71\% & 23.57\% & 66.24\% & 29.30\% & 79.62\% \\
+Vietnamese & 27.39\% & 84.71\% & 23.57\% & 66.24\% & 29.30\% & 79.62\% \\
 \midrule
-Max Class Gap ($|\Delta|$) & 1.91\% & 0.63\% & 1.28\% & 0.64\% & 2.55\% & 1.28\% \\
-Sample Denominator & \multicolumn{6}{c}{471 variants (157 per class across 157 disjoint workload families)} \\
+Max gap ($|\Delta|$, pp) & 1.91 & 0.64 & 2.55 & 1.91 & 3.18 & 1.27 \\
+Sample Denominator & \multicolumn{6}{c}{471 variants (157 per class, 157 families)} \\
 \bottomrule
 \end{tabular}
+
+\vspace{0.4em}
+\begin{minipage}{0.95\textwidth}\footnotesize Acc@1 = Candidate Accuracy@1; JointAcc = JointAccept@1; P2 LLM uses Gemini 3.5 Flash-Lite. Max gap is the largest difference between unrounded class rates, in percentage points.\end{minipage}
 \end{table}

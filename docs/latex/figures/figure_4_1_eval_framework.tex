@@ -58,7 +58,7 @@
 % Top Layer: Input & Target Scope
 \node[box, text width=15cm, fill=gray!10, draw=gray!70!black] (input) {
     \textbf{Evaluated System Inputs and Ground Truth Datasets}\\
-    Benchmark v1 (471 Held-Out Test Cases, 157 Families) $\cdot$ 16 Approved OCI Images (Scales 4, 8, 16) $\cdot$ Linux cgroups v2 Ground Truth
+    Benchmark v1 (471 Held-Out Test Cases, 157 Families) $\cdot$ 16 Approved OCI Images (Scales 4, 8, 16) $\cdot$ Project Profile and Image Labels
 };
 
 % Stream E1 & E2
@@ -68,25 +68,25 @@
 };
 \node[eval, below=0.6cm of e1_stream] (e1_eval) {
     \textbf{Offline Benchmark Harness}\\
-    \scriptsize Multi-system runner (P1, P2 Local, P2 LLM) $\cdot$ Kaggle retrieval audit (1,000 queries)
+    \scriptsize Multi-system runner (P1, P2 Local, P2 LLM) $\cdot$ Paired wording comparison
 };
 \node[metric, below=0.6cm of e1_eval] (e1_metric) {
     \textbf{Descriptive Metrics}\\
-    \scriptsize JointAccept@1 $\cdot$ Cand@1/3 $\cdot$ Profile/Image Acc $\cdot$ Kaggle Hit@1 (90.0\%)
+    \scriptsize JointAccept@1 $\cdot$ Cand@1/3 $\cdot$ Profile/Image Acc $\cdot$ Family agreement
 };
 
 % Stream E4
 \node[stream, right=0.6cm of e1_stream] (e4_stream) {
     \textbf{Stream E4: Cluster Resources \& Simulation}\\
-    \scriptsize OrbStack K8s trials (800 Pods) $\cdot$ 50-node simulation (Alibaba PAI trace)
+    \scriptsize OrbStack K8s trials (800 Pods) $\cdot$ 50-node simulation (synthetic arrivals)
 };
 \node[eval, below=0.6cm of e4_stream] (e4_eval) {
     \textbf{Pod Runner \& Trace Simulator}\\
-    \scriptsize 800 physical Pod trials $\cdot$ 30-seed cluster simulation (24,000 sessions)
+    \scriptsize 800 physical Pod trials $\cdot$ 30-seed cluster simulation (23,732 arrivals)
 };
 \node[metric, below=0.6cm of e4_eval] (e4_metric) {
     \textbf{Empirical \& Simulated Findings}\\
-    \scriptsize 0\% OOM (P2) $\cdot$ 0 queue wait $\cdot$ 1.44$\times$ peak / 5.56$\times$ theoretical density
+    \scriptsize Completed Pods, reserved memory and simulated admission delay
 };
 
 % Stream E5

@@ -1,0 +1,45 @@
+\documentclass[tikz,border=4pt]{standalone}
+\usepackage{fontspec}
+\setmainfont{Times New Roman}
+\usetikzlibrary{arrows.meta}
+
+\definecolor{ink}{HTML}{213844}
+\definecolor{accent}{HTML}{265B72}
+\definecolor{wash}{HTML}{E6F1F5}
+\definecolor{papergray}{HTML}{F1F4F5}
+
+\begin{document}
+\begin{tikzpicture}[
+    font=\small,text=ink,line width=0.65pt,>=Stealth,
+    heading/.style={anchor=west,font=\small\bfseries,text=accent,inner sep=0pt},
+    labeltext/.style={anchor=west,inner sep=0pt},
+    blob/.style={draw=ink!65,fill=papergray,rounded corners=2pt,
+        anchor=west,minimum width=3.42cm,minimum height=0.58cm},
+    link/.style={->,draw=ink!65}
+]
+    \draw[ink!65,rounded corners=2pt] (0,-1.47) rectangle (4.03,0.04);
+    \draw[ink!65,rounded corners=2pt] (0,-3.28) rectangle (4.03,-1.77);
+    \draw[ink!65,rounded corners=2pt] (8.46,-3.28) rectangle (12.77,0.04);
+
+    \node[heading] at (0.22,-0.24) {Image A layer references};
+    \node[heading] at (0.22,-2.05) {Image B layer references};
+    \node[heading] at (8.91,-0.24) {Registry layer blobs};
+
+    \node[labeltext] at (0.22,-0.71) {Library layer $d_A$};
+    \node[labeltext] at (0.22,-1.13) {Base layer $d_0$};
+    \node[labeltext] at (0.22,-2.49) {Base layer $d_0$};
+    \node[labeltext] at (0.22,-2.91) {Library layer $d_B$};
+
+    \node[blob] (layera) at (8.91,-0.71) {$d_A$ \quad 90 MiB};
+    \node[blob,draw=accent,fill=wash] (base) at (8.91,-1.80) {$d_0$ \quad 160 MiB};
+    \node[blob] (layerb) at (8.91,-2.91) {$d_B$ \quad 70 MiB};
+
+    \draw[link] (4.03,-0.71) -- (layera.west);
+    \draw[link] (4.03,-1.13) -- (base.west);
+    \draw[link] (4.03,-2.49) -- (base.west);
+    \draw[link] (4.03,-2.91) -- (layerb.west);
+    \node at (6.14,-1.80) {Same digest};
+
+    \node at (6.39,-3.76) {Unique compressed layer storage $=90+160+70=320$ MiB};
+\end{tikzpicture}
+\end{document}

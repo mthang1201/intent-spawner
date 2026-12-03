@@ -1,0 +1,41 @@
+\begin{tikzpicture}[
+  font=\small,
+  stage/.style={rounded corners=3pt, align=center, inner xsep=7pt, inner ysep=4pt},
+  shared/.style={stage, draw=black!55, fill=black!4, text width=135mm},
+  sparse/.style={stage, draw=blue!60!black, fill=blue!5, text width=62mm},
+  dense/.style={stage, draw=teal!65!black, fill=teal!6, text width=62mm},
+  flow/.style={->, semithick, draw=black!75}
+]
+\node[shared] (sources) at (0,0) {\textbf{Shared inputs}\\[2pt]
+  Original workload description and \texttt{StructuredIntent}\\
+  Retrieval text for approved profile--image pairs};
+
+\path (sources.south) ++(-3.65,0) coordinate (sparseentry);
+\path (sources.south) ++(3.65,0) coordinate (denseentry);
+\node[sparse, below=4mm of sparseentry, minimum height=24mm] (bm25) {\textbf{BM25}\\[2pt]
+  Tokenize text and intent terms.\\
+  Score matches using catalog statistics.\\
+  Keep positive scores.};
+\node[dense, below=4mm of denseentry, minimum height=24mm] (cosine) {\textbf{Signed feature hashing and cosine}\\[2pt]
+  Hash text and serialized intent fields\\
+  into a 384-coordinate query vector.\\
+  Compare with indexed catalog vectors.};
+
+\node[sparse, below=4mm of bm25] (sparseranks) {\textbf{Sparse list \boldmath$L_s$ (up to 10)}\\[2pt]
+  1. Medium + SciPy\\
+  2. Large + SciPy};
+\node[dense, below=4mm of cosine] (denseranks) {\textbf{Dense list \boldmath$L_d$ (up to 10)}\\[2pt]
+  1. Large + SciPy\\
+  2. Medium + SciPy};
+
+\path (sparseranks.south -| sources.center) coordinate (fusionentry);
+\node[shared, below=4mm of fusionentry] (fused) {\textbf{Reciprocal Rank Fusion}\\[2pt]
+  Fused shortlist $L$ for hard-constraint filtering};
+
+\draw[flow] (sparseentry) -- (bm25.north);
+\draw[flow] (denseentry) -- (cosine.north);
+\draw[flow] (bm25) -- (sparseranks);
+\draw[flow] (cosine) -- (denseranks);
+\draw[flow] (sparseranks.south) -- (fused.north -| sparseranks.south);
+\draw[flow] (denseranks.south) -- (fused.north -| denseranks.south);
+\end{tikzpicture}

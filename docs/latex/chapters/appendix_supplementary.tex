@@ -1,0 +1,14 @@
+\chapter{Supplementary materials}
+\label{app:supplementary}
+
+\section{Configuration and benchmark artifacts}
+Each held-out request in \path{data/benchmark/v1/test.jsonl} records the preferred resource profile and the measurements used to derive it. The \path{measurement_provenance} field identifies the smallest profile on which the workload completed and records whether the headroom rule increased the preferred tier. The script \path{evaluation_v5/dataset_pipeline/derive_profile_labels.py} implements the labeling rule. Table~\ref{tab:candidate_catalog_spec} specifies the resource tiers and catalog capabilities, and Table~\ref{tab:testbed_specifications} summarizes the testbed and simulation budgets.
+
+\section{Supplementary image layer accounting}
+\input{tables/table_4_7_e5_marginal_storage}
+Table~\ref{tab:e5-marginal} reports the compressed bytes contributed by layer digests that first appear when each image is added to the catalog in the listed order. For example, \path{docker-stacks-foundation} adds zero bytes at position~10 because every layer digest in that image already appears among the preceding nine images. Figure~\ref{fig:e5_pairwise_reuse} uses the same image order. A layer may contribute to several pairs, so summing the heatmap cells would count shared bytes repeatedly.
+\begin{figure}[ht]{Shared compressed layer size by image pair. Each off-diagonal cell reports the total size in GiB of distinct compressed layers shared by the two images.}
+\centering
+\includegraphics[width=0.93\textwidth]{figures/figure_c_pairwise_reuse_bytes.png}
+\label{fig:e5_pairwise_reuse}
+\end{figure}

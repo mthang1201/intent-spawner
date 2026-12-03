@@ -58,7 +58,7 @@
 % Constraints Chain
 \node[decision, below=0.8cm of start] (gpu) {
     \textbf{1. GPU Check $h_{\mathrm{GPU}}$}\\
-    $I.\mathrm{gpu} = \texttt{required} \implies c.\mathrm{has\_gpu}$?
+    Device count satisfies required or forbidden GPU?
 };
 
 \node[decision, below=0.8cm of gpu] (cpu) {
@@ -68,8 +68,7 @@
 
 \node[decision, below=0.8cm of cpu] (ram) {
     \textbf{3. Memory Check $h_{\mathrm{RAM}}$}\\
-    $c.\mathrm{mem\_limit} \ge I.\mathrm{min\_ram}$\\
-    \& $c.\mathrm{mem\_limit} > I.\mathrm{dataset\_size}$?
+    $c.\mathrm{mem\_limit} \ge I.\mathrm{min\_ram}$?
 };
 
 \node[decision, below=0.8cm of ram] (caps) {
@@ -86,9 +85,9 @@
 };
 
 % Pruned Nodes (on right)
-\node[pruned, right=1.2cm of gpu] (p_gpu) {\textbf{Pruned:}\\No GPU};
+\node[pruned, right=1.2cm of gpu] (p_gpu) {\textbf{Pruned:}\\Device constraint};
 \node[pruned, right=1.2cm of cpu] (p_cpu) {\textbf{Pruned:}\\Insufficient CPU};
-\node[pruned, right=1.2cm of ram] (p_ram) {\textbf{Pruned:}\\Insufficient RAM / Dataset overflow};
+\node[pruned, right=1.2cm of ram] (p_ram) {\textbf{Pruned:}\\Insufficient RAM};
 \node[pruned, right=1.2cm of caps] (p_caps) {\textbf{Pruned:}\\Missing/Forbidden capability};
 
 % Connections Vertical (Pass)
@@ -107,8 +106,8 @@
 % Empty Feasible Set Note
 \node[draw=purple!80!black, fill=purple!5, rounded corners=4pt, text width=3.8cm, right=0.8cm of pass, align=center, font=\scriptsize, inner sep=5pt] (empty_note) {
     \textbf{Empty Feasible Set Handler}\\
-    If $F = \emptyset$, return explicit\\
-    \texttt{no\_feasible\_candidate}.\\
+    If $F = \emptyset$, record a fallback for\\
+    unsupported or unmet constraints.\\
     \textit{Zero automatic constraint relaxation; requires user revision or manual override.}
 };
 \draw[->, line width=0.7pt, dashed, draw=purple!80!black] (pass) -- (empty_note);
