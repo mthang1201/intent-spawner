@@ -64,7 +64,7 @@
 % Stream E1 & E2
 \node[stream, below=0.9cm of input.south west, xshift=1.9cm] (e1_stream) {
     \textbf{Stream E1 \& E2: Offline Quality \& Robustness}\\
-    \scriptsize Macro-level analysis over 18 semantic workload families
+    \scriptsize Development corpus; 11 families with paired E1 outcomes
 };
 \node[eval, below=0.6cm of e1_stream] (e1_eval) {
     \textbf{Offline Benchmark Harness}\\
@@ -86,7 +86,7 @@
 };
 \node[metric, below=0.6cm of e4_eval] (e4_metric) {
     \textbf{Empirical Observations}\\
-    \scriptsize 96.3\% success (770/800) $\cdot$ 3.8\% OOM (30) $\cdot$ 0 timeouts
+    \scriptsize 770 completed $\cdot$ 30 OOM
 };
 
 % Stream E5
@@ -96,7 +96,7 @@
 };
 \node[eval, below=0.6cm of e5_stream] (e5_eval) {
     \textbf{Dual Verification Engine}\\
-    \scriptsize Isolated Docker probe execution (166 checks) $\cdot$ Manifest layer digest hash analysis
+    \scriptsize Container probes across 166 recommendations $\cdot$ Manifest layer digest hash analysis
 };
 \node[metric, below=0.6cm of e5_eval] (e5_metric) {
     \textbf{Capability \& Layer Results}\\

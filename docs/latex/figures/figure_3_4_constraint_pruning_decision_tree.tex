@@ -58,7 +58,7 @@
 % Constraints Chain
 \node[decision, below=0.8cm of start] (gpu) {
     \textbf{1. GPU Check $h_{\mathrm{GPU}}$}\\
-    $I.\mathrm{gpu} = \texttt{required} \implies c.\mathrm{has\_gpu}$?
+    Does the profile meet the GPU condition?
 };
 
 \node[decision, below=0.8cm of gpu] (cpu) {
@@ -68,8 +68,7 @@
 
 \node[decision, below=0.8cm of cpu] (ram) {
     \textbf{3. Memory Check $h_{\mathrm{RAM}}$}\\
-    $c.\mathrm{mem\_limit} \ge I.\mathrm{min\_ram}$\\
-    \& $c.\mathrm{mem\_limit} > I.\mathrm{dataset\_size}$?
+    $c.\mathrm{mem\_limit} \ge I.\mathrm{min\_ram}$?
 };
 
 \node[decision, below=0.8cm of ram] (caps) {
@@ -86,9 +85,9 @@
 };
 
 % Pruned Nodes (on right)
-\node[pruned, right=1.2cm of gpu] (p_gpu) {\textbf{Pruned:}\\No GPU};
+\node[pruned, right=1.2cm of gpu] (p_gpu) {\textbf{Pruned:}\\GPU condition failed};
 \node[pruned, right=1.2cm of cpu] (p_cpu) {\textbf{Pruned:}\\Insufficient CPU};
-\node[pruned, right=1.2cm of ram] (p_ram) {\textbf{Pruned:}\\Insufficient RAM / Dataset overflow};
+\node[pruned, right=1.2cm of ram] (p_ram) {\textbf{Pruned:}\\Insufficient RAM};
 \node[pruned, right=1.2cm of caps] (p_caps) {\textbf{Pruned:}\\Missing/Forbidden capability};
 
 % Connections Vertical (Pass)

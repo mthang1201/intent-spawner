@@ -1,25 +1,25 @@
 \begin{table}[ht]{Specification of the StructuredIntent data contract and normalization rules}
 \label{tab:structured_intent_schema}
 \centering\footnotesize
-\begin{tabular}{p{3.2cm}p{2.6cm}p{3.8cm}p{3.8cm}}
+\begin{tabular}{p{4.1cm}p{2.0cm}p{3.2cm}p{3.7cm}}
 \toprule
 \textbf{Field Name} & \textbf{Data Type} & \textbf{Normalization Rule} & \textbf{Evaluation Role} \\
 \midrule
-\texttt{task\_types} & Tuple[\texttt{TaskType}] & Enum validation, deduplicated & Sparse/dense query context \\
-\texttt{required\_features} & Tuple[str] & NFKC, case-folded, sorted & Hard constraint filter ($H$) \\
-\texttt{preferred\_features} & Tuple[str] & NFKC, case-folded, sorted & Soft preference score ($S_{\mathrm{pref}}$) \\
-\texttt{forbidden\_features} & Tuple[str] & NFKC, case-folded, sorted & Hard exclusion predicate ($H$) \\
-\texttt{required\_frameworks} & Tuple[str] & NFKC, case-folded, sorted & Hard constraint filter ($H$) \\
-\texttt{preferred\_frameworks}& Tuple[str] & NFKC, case-folded, sorted & Soft preference score ($S_{\mathrm{pref}}$) \\
-\texttt{required\_libraries}  & Tuple[str] & NFKC, case-folded, sorted & Hard constraint filter ($H$) \\
-\texttt{preferred\_libraries} & Tuple[str] & NFKC, case-folded, sorted & Soft preference score ($S_{\mathrm{pref}}$) \\
-\texttt{gpu\_requirement}     & \texttt{GPURequirement} & Enum (\texttt{required/preferred/not}) & Hard constraint / preference \\
-\texttt{minimum\_cpu\_cores}  & Optional[float] & Finite non-negative float & Hard lower-bound constraint \\
-\texttt{minimum\_memory\_gb}  & Optional[float] & Finite non-negative float & Hard lower-bound constraint \\
-\texttt{dataset\_size\_gb}    & Optional[float] & UI precedence, finite float & Hard memory headroom bound \\
+\path{task_types} & Task list & Enum validation, deduplicated & Sparse/dense query context \\
+\path{required_features} & Tuple[str] & NFKC, case-folded, sorted & Hard constraint filter ($H$) \\
+\path{preferred_features} & Tuple[str] & NFKC, case-folded, sorted & Soft preference score ($S_{\mathrm{pref}}$) \\
+\path{forbidden_features} & Tuple[str] & NFKC, case-folded, sorted & Hard exclusion predicate ($H$) \\
+\path{required_frameworks} & Tuple[str] & NFKC, case-folded, sorted & Hard constraint filter ($H$) \\
+\path{preferred_frameworks}& Tuple[str] & NFKC, case-folded, sorted & Soft preference score ($S_{\mathrm{pref}}$) \\
+\path{required_libraries}  & Tuple[str] & NFKC, case-folded, sorted & Hard constraint filter ($H$) \\
+\path{preferred_libraries} & Tuple[str] & NFKC, case-folded, sorted & Soft preference score ($S_{\mathrm{pref}}$) \\
+\path{gpu_requirement}     & GPU intent & Required, forbidden, preferred, not needed or unspecified & Hard constraint / preference \\
+\path{minimum_cpu_cores}  & Optional number & Finite non-negative float & Hard lower-bound constraint \\
+\path{minimum_memory_gb}  & Optional number & Finite non-negative float & Hard lower-bound constraint \\
+\path{dataset_size_gb}    & Optional number & UI precedence, finite float & Resource-sizing context \\
 \texttt{ambiguities}          & Tuple[str] & Printable characters, sorted & Diagnostic explanation \\
-\texttt{normalized\_query}    & str & Whitespace collapsed & Sparse BM25 retrieval token \\
-\texttt{extraction\_provenance}& \texttt{Provenance} & Extractor ID, mode, hash & Security and audit tracking \\
+\path{normalized_query}    & str & Whitespace collapsed & Sparse BM25 retrieval token \\
+\path{extraction_provenance}& Provenance & Extractor ID, mode, hash & Security and audit tracking \\
 \bottomrule
 \end{tabular}
 \end{table}

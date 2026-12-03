@@ -1,17 +1,17 @@
-\begin{table}[ht]{Observed PoC Kubernetes Pod execution pilot outcomes across 800 trials (OrbStack)}
+\begin{table}[htbp]{Completion and mean requested memory in the OrbStack trials}
 \label{tab:e4-results}
 \centering
 \small
-\begin{tabular}{>{\raggedright\arraybackslash}p{2.8cm}rrrcr}
+\begin{tabular}{lrrrr}
 \toprule
-Allocation Condition & Trials & Success Rate & OOM & RAM Avg (MiB) & CPU Avg (m) \\
+Policy & Trials & Completed & OOM & Requested memory (MiB) \\
 \midrule
-P1 Catalog & 200 & 90.0\% (180/200) & 20 & 16.2 & 578.4 \\
-P2 Catalog & 200 & 100.0\% (200/200) & 0 & 175.1 & 831.1 \\
-P2 Dynamic & 200 & 95.0\% (190/200) & 10 & 88.4 & 905.7 \\
-Static Large & 200 & 100.0\% (200/200) & 0 & 174.7 & 1005.1 \\
+Static Large & 200 & 200 & 0 & 1,536.0 \\
+P1 Catalog & 200 & 180 & 20 & 281.6 \\
+P2 Catalog & 200 & 200 & 0 & 857.6 \\
+P2 Dynamic & 200 & 190 & 10 & 1,280.0 \\
 \midrule
-Total / Aggregate & 800 & 96.3\% (770/800) & 30 & --- & --- \\
+Total & 800 & 770 & 30 & --- \\
 \bottomrule
 \end{tabular}
 \end{table}

@@ -68,7 +68,7 @@
 
 % Branching Queries
 \node[rankbox, above right=0.5cm and 1.0cm of intent] (sparse_q) {\textbf{Sparse Query $q_s$}\\Keywords, tokens,\\framework names};
-\node[rankbox, below right=0.5cm and 1.0cm of intent] (dense_q) {\textbf{Dense Vector $\phi(I)$}\\Sentence-BERT\\semantic embedding};
+\node[rankbox, below right=0.5cm and 1.0cm of intent] (dense_q) {\textbf{Dense Vector $\phi(I)$}\\Vector encoding};
 
 % Retrievers & Indexes
 \node[indexbox, right=1.0cm of sparse_q] (sparse_idx) {\textbf{BM25 Lexical}\\\textbf{Retriever}\\\small Inverted Index};

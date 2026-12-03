@@ -4,9 +4,7 @@
 \section{Overview}
 \label{sec:proposed_overview}
 
-This chapter describes the design and formal model of our intent- and context-aware environment selector for JupyterHub on Kubernetes. In multi-tenant clusters, data scientists often struggle to choose the right container image and resource allocation. They must navigate dozens of software stacks, GPU configurations, and CPU/memory limits without knowing exactly what their code needs. Our system, named P2, automates this selection from free-form natural language. 
-
-We base P2 on a straightforward design principle: language models interpret user intent, but deterministic rules control infrastructure. Letting a generative model write Kubernetes Pod manifests directly is dangerous. Models hallucinate package names, produce invalid resource requests, and cannot guarantee policy compliance. Instead, P2 confines language understanding to semantic extraction. Downstream retrieval, constraint pruning, scoring, and pod configuration operate strictly over an administrator-approved candidate catalog.
+P2 maps a workload description to a reviewable profile--image pair. The extractor interprets user input, while the administrator-managed catalog and policy checks govern the configuration that reaches the spawner.
 
 Formally, P2 maps an incoming request to an authoritative deployment through a chain of deterministic stages:
 \[
@@ -16,73 +14,53 @@ where $x$ is the raw natural-language query; $I$ is the validated, schema-compli
 
 Figure~\ref{fig:p2_architecture} shows the end-to-end architecture of P2 and the trust boundary between recommendation logic and runtime execution.
 
-\begin{figure}[ht]{Overview of the proposed P2 intent-aware recommendation and execution architecture}
+\begin{figure}[htbp]{Overview of the proposed P2 intent-aware recommendation and execution architecture}
 \centering
 \includegraphics[width=0.95\textwidth]{figures/figure_3_1_p2_architecture.pdf}
 \label{fig:p2_architecture}
 \end{figure}
 
-The pipeline consists of five core components arranged in a feed-forward workflow:
-\begin{enumerate}
-    \item \textbf{Intent Interface and Extractor:} Parses the user prompt $x$ and any manual UI hints into a typed \texttt{StructuredIntent} object ($I$).
-    \item \textbf{Candidate Catalog and Hybrid Retriever:} Indexes verified image-profile pairings. It queries them across parallel sparse (BM25) and dense (vector embedding) channels, producing shortlists $L_s$ and $L_d$, which fuse into $L_f$.
-    \item \textbf{Constraint Evaluator and Deterministic Ranker:} Prunes any candidate that violates mandatory GPU, CPU, memory, or software requirements to form the feasible set $F$. It then scores the survivors using retrieval rank, user preferences, and resource cost to select $c^*$.
-    \item \textbf{Policy Validator and Preview Runtime:} Checks $c^*$ against cluster allowlists. If valid, the system creates a time-limited preview record identified by a single-use token.
-    \item \textbf{JupyterHub Pre-Spawn Hook:} Intercepts the final notebook launch. It verifies the preview token and binds the confirmed container image and resource limits into KubeSpawner.
-\end{enumerate}
-This workflow keeps recommendations advisory. Users retain full control to inspect, confirm, or override the chosen environment before any pod starts.
+The user can confirm the ranked proposal or select an approved alternative. The catalog provides the authoritative identifiers resolved at preview and launch.
 
 \section{Structured intent representation}
 
-Free-form workload requests are noisy. A user prompt often blends high-level project goals (``fine-tune a vision model''), concrete library choices (``use PyTorch and timm''), and specific hardware constraints (``needs at least 16GB RAM and a GPU''). Passing such unstructured queries directly into candidate search or cluster controllers couples fuzzy language understanding with strict infrastructure requirements.
-
-To prevent this coupling, P2 introduces an intermediate schema called \texttt{StructuredIntent}. This contract isolates the extraction stage from ranking and execution. It organizes workload properties into clear functional dimensions: task categories, required/preferred/forbidden features, framework and library dependencies, numeric resource constraints, ambiguity flags, normalized query text, and extraction provenance metadata.
-
-We strictly separate \textit{required} from \textit{preferred} attributes. A required attribute is a hard precondition. If an environment lacks a required library or GPU capability, the evaluator prunes it immediately. In contrast, a preferred attribute reflects soft user affinity. It does not eliminate candidates; instead, it provides a scoring boost to otherwise feasible profiles. Table~\ref{tab:structured_intent_schema} summarizes the schema specification and validation rules.
+The \texttt{StructuredIntent} contract separates mandatory capabilities, preferences and explicit resource bounds. This allows the same representation to serve lexical search, dense search and deterministic filtering. Table~\ref{tab:structured_intent_schema} summarises the fields and their roles.
 
 \input{tables/table_3_1_structured_intent}
 
 Algorithm~\ref{alg:intent_normalization} outlines how P2 extracts, normalizes, and validates user requests into this structured contract.
 
-\begin{algorithm}[ht]{Structured intent extraction, normalization, and validation procedure}
+\begin{algorithm}[htbp]{Structured intent extraction, normalization, and validation procedure}
 \label{alg:intent_normalization}
 \begin{algorithmic}[1]
-\Require Raw user request string $x$, explicit UI parameters $H_{\mathrm{user}} = \langle \mathrm{min\_cpu}, \mathrm{min\_ram}, \mathrm{dataset\_size}, \mathrm{gpu} \rangle$
-\Ensure Validated, immutable structured intent contract $I$
-\State $I_{\mathrm{raw}} \gets \operatorname{ExtractSemantics}(x)$ \Comment{Structured LLM parser or regex fallback}
-\State $I_{\mathrm{norm}} \gets \operatorname{CanonicalizeUnicodeAndText}(I_{\mathrm{raw}})$
-\State $I_{\mathrm{norm}}.\mathrm{req\_feats} \gets \operatorname{DeduplicateAndSort}(I_{\mathrm{norm}}.\mathrm{req\_feats})$
-\State $I_{\mathrm{norm}}.\mathrm{pref\_feats} \gets \operatorname{DeduplicateAndSort}(I_{\mathrm{norm}}.\mathrm{pref\_feats}) \setminus I_{\mathrm{norm}}.\mathrm{req\_feats}$ \Comment{Required takes precedence}
-\If{$I_{\mathrm{norm}}.\mathrm{req\_feats} \cap I_{\mathrm{norm}}.\mathrm{forbid\_feats} \neq \emptyset$}
-    \State \Return \textbf{error}(\texttt{InvalidContract: Contradictory required and forbidden features})
-\EndIf
-\State $R \gets \operatorname{OverrideResourceConstraints}(I_{\mathrm{norm}}.\mathrm{resource\_constraints}, H_{\mathrm{user}})$ \Comment{UI hints override extracted values}
-\State $I \gets \operatorname{FreezeContract}(I_{\mathrm{norm}}, R, \text{schema\_version}=\text{"1.0.0"})$
+\Require Workload description $x$ and explicit request hints $H$
+\Ensure Validated structured intent $I$
+\State $I_{\mathrm{raw}} \gets \operatorname{ExtractSemantics}(x,H)$
+\State $I \gets \operatorname{NormaliseContract}(I_{\mathrm{raw}})$
+\State Remove repeated features and give required features precedence over preferences.
+\State Validate the field types and required/forbidden feature sets.
+\State Record extraction provenance in $I$.
 \State \Return $I$
 \end{algorithmic}
 \end{algorithm}
 
-Before retrieval runs, P2 canonicalizes all string and collection fields. It applies Unicode NFKC normalization, strips punctuation, folds case, and collapses whitespace. It also deduplicates and sorts lists of frameworks and libraries. This step ensures that cosmetic variations do not affect retrieval results. For example, \texttt{"Scikit-Learn"}, \texttt{"scikit\_learn"}, and \texttt{" scikit-learn "} map to the same token. 
-
-The normalizer also resolves conflicts deterministically. If an attribute is marked as both required and preferred, the required classification takes precedence. If a capability appears in both required and forbidden sets, validation fails immediately. Furthermore, explicit UI parameters override text-inferred values. When a user enters 4.0~GB in the memory field of the form, P2 adopts that number directly as $I.\mathrm{dataset\_size\_gb}$, ignoring any conflicting figures mentioned in the text.
-
-The intent schema intentionally omits infrastructure directives. It contains no fields for Kubernetes manifests, container registry URLs, or cluster node selectors. By restricting the schema to workload requirements, we eliminate prompt injection vectors that attempt to configure pods directly. P2 supports two extraction backends: an external LLM-based parser and a local deterministic regex fallback. If the external model times out or returns malformed JSON, P2 falls back to the regex parser automatically. The chosen backend is recorded in \texttt{extraction\_provenance} for auditability.
+The contract normalises names and separates required, preferred and forbidden features. Repeated features are deduplicated, and explicit dataset-size input takes precedence over a competing inference from text. The local parser supports deterministic extraction. The optional LLM path uses the same interface and records which extractor produced the result. The schema represents workload needs, while deployment settings are resolved from the catalog.
 
 \section{Hybrid candidate retrieval}
 
 \subsection{Retrieval pipeline architecture}
 
-P2 searches an administrator-managed catalog $C$ containing pre-built container images and resource profiles (summarized in Table~\ref{tab:candidate_catalog_spec}). Relying solely on keywords fails when users describe tasks informally. Conversely, relying solely on vector embeddings often misses exact package names and version tags. We therefore deploy a dual-channel hybrid retriever that combines sparse lexical search with dense semantic search in parallel (Figure~\ref{fig:p2_retrieval_pipeline}).
+P2 searches an administrator-managed catalog $C$ containing pre-built container images and resource profiles (summarized in Table~\ref{tab:candidate_catalog_spec}). Relying solely on keywords fails when users describe tasks informally. Conversely, relying solely on vector embeddings often misses exact package names and version tags. The hybrid retriever combines a sparse lexical list with a dense similarity list (Figure~\ref{fig:p2_retrieval_pipeline}).
 
 \input{tables/table_3_2_catalog_profiles}
 
-\begin{figure}[ht]{Hybrid candidate retrieval pipeline combining sparse lexical and dense semantic channels with Reciprocal Rank Fusion}
+\begin{figure}[htbp]{Hybrid candidate retrieval pipeline combining sparse lexical and dense semantic channels with Reciprocal Rank Fusion}
 \centering
 \includegraphics[width=0.98\textwidth]{figures/figure_3_2_hybrid_retrieval_pipeline.pdf}
 \label{fig:p2_retrieval_pipeline}
 \end{figure}
 
-The two retrieval channels execute concurrently:
+The two retrieval channels produce complementary rankings:
 \[
 L_s = \operatorname{BM25}(q_s, C), \quad L_d = \operatorname{Dense}(\phi(I), C),
 \]
@@ -97,16 +75,15 @@ Instead of searching on raw user text alone, the query builder constructs an exp
 \begin{aligned}
 q_s = \operatorname{Concat}\Big( & x, \, I.\mathrm{normalized\_query}, \, \operatorname{Tokens}(I.\mathrm{task\_types}), \\
 & \operatorname{Tokens}(I.\mathrm{req\_frameworks} \cup I.\mathrm{pref\_frameworks}), \\
-& \operatorname{Tokens}(I.\mathrm{req\_libs} \cup I.\mathrm{pref\_libs})\Big).
+& \operatorname{Tokens}(I.\mathrm{req\_libs} \cup I.\mathrm{pref\_libs}),\\
+& \operatorname{Tokens}(I.\mathrm{req\_feats} \cup I.\mathrm{pref\_feats})\Big).
 \end{aligned}
 \]
 Query $q_s$ undergoes lowercasing, NFKC normalization, and punctuation removal. Searching $C$ with $q_s$ yields candidate list $L_s$, ensuring exact matches on technical terms such as library names and specific APIs.
 
 \subsection{Semantic indexing and search}
 
-The dense channel captures semantic context when user phrasing differs from catalog descriptions. During catalog preparation, candidate documents $c \in C$ are embedded offline into vectors $\phi(c) \in \mathbb{R}^D$ using \texttt{all-MiniLM-L6-v2} \cite{sentencebert}. The resulting vectors are stored in an immutable index artifact.
-
-At query time, the system encodes the normalized intent $I$ into query vector $\phi(I) \in \mathbb{R}^D$. It then computes cosine similarities between $\phi(I)$ and catalog vectors $\phi(c)$, returning shortlist $L_d$ sorted by descending similarity.
+The dense channel represents both catalog documents and requests as vectors. The archived E1 configuration identifies its encoder as \path{intent-spawner-local-feature-hash}. Candidate vectors are prepared when the catalog index is built. At query time, the system encodes the request and ranks the catalog vectors by cosine similarity. The resulting list $L_d$ supplies the dense contribution to fusion.
 
 \subsection{Rank fusion via RRF}
 
@@ -114,23 +91,9 @@ Sparse BM25 scores and dense cosine similarities have different scales and distr
 \[
 \operatorname{RRF}(c) = \sum_{m \in \{s, d\}} \mathbb{I}(c \in L_m) \cdot \frac{w_m}{k_{\mathrm{RRF}} + \operatorname{rank}(c, L_m)},
 \]
-where $k_{\mathrm{RRF}} = 60.0$ is the standard ranking constant validated in the original formulation of Reciprocal Rank Fusion \cite{rrf}, and channel weights are set equally ($w_s = 1.0, w_d = 1.0$).
+where $k_{\mathrm{RRF}} = 60.0$ is the fusion constant used in the archived configuration \cite{rrf}, and channel weights are set equally ($w_s = 1.0, w_d = 1.0$).
 
-Algorithm~\ref{alg:rrf_fusion} shows how we combine and truncate candidates into a top-$K$ shortlist $L_f$ ($K = 10$). Any score ties are broken deterministically by sorting candidate IDs in alphanumeric order.
-
-\begin{algorithm}[ht]{Reciprocal Rank Fusion for hybrid candidate retrieval}
-\label{alg:rrf_fusion}
-\begin{algorithmic}[1]
-\Require Ranked sparse list $L_s$, ranked dense list $L_d$, fusion constant $k_{\mathrm{RRF}}$, weights $w_s, w_d$, shortlist capacity $K$
-\Ensure Fused candidate shortlist $L_f = (c_{(1)}, c_{(2)}, \dots, c_{(K)})$
-\State $\mathcal{C} \gets \operatorname{Candidates}(L_s) \cup \operatorname{Candidates}(L_d)$
-\For{each candidate $c \in \mathcal{C}$}
-    \State $\operatorname{RRF}(c) \gets \sum_{m \in \{s, d\}} \mathbb{I}(c \in L_m) \cdot \frac{w_m}{k_{\mathrm{RRF}} + \operatorname{rank}(c, L_m)}$
-\EndFor
-\State $L_f \gets \operatorname{TopK}\Big(\mathcal{C}, K, \text{key} = c \mapsto (-\operatorname{RRF}(c), c)\Big)$ \Comment{Descending score, alphanumeric tie-breaker}
-\State \Return $L_f$
-\end{algorithmic}
-\end{algorithm}
+The fused list is ordered by decreasing score, with the candidate identifier breaking ties. The retrieval stage passes up to ten entries to the feasibility filter.
 
 \section{Constraint filtering}
 
@@ -149,31 +112,15 @@ Table~\ref{tab:hard_constraints_spec} lists all hard constraints, predicates, an
 
 \input{tables/table_3_3_hard_constraints}
 
-\begin{figure}[ht]{Deterministic hard constraint evaluation decision tree and pruning logic}
+\begin{figure}[htbp]{Deterministic hard constraint evaluation decision tree and pruning logic}
 \centering
 \includegraphics[width=0.92\textwidth]{figures/figure_3_4_constraint_pruning_decision_tree.pdf}
 \label{fig:p2_constraints_flow}
 \end{figure}
 
-Hardware accelerator, CPU, and memory requirements are evaluated via binary threshold checks:
-\[
-h_{\mathrm{GPU}}(I, c) = \mathbb{I}(I.\mathrm{gpu\_requirement} \neq \texttt{required} \lor c.\mathrm{has\_gpu} = \text{true}),
-\]
-\[
-h_{\mathrm{CPU}}(I, c) = \mathbb{I}(c.\mathrm{cpu\_limit} \ge I.\mathrm{min\_cpu}),
-\]
-\[
-h_{\mathrm{RAM}}(I, c) = \mathbb{I}(c.\mathrm{mem\_limit} \ge I.\mathrm{min\_ram} \land c.\mathrm{mem\_limit} > I.\mathrm{dataset\_size\_gb}).
-\]
-If an intent requests a GPU, CPU-only profiles are rejected. Profile memory limits must also exceed both the requested minimum RAM and the declared dataset size. This check prevents pods from crashing immediately with Out-Of-Memory (OOM) errors.
+Hardware checks compare declared accelerator and minimum CPU or memory requirements with the candidate limits. Software checks compare required and forbidden sets with catalog capabilities. Dataset size is contextual input used by allocation logic. The deterministic catalog filter compares the explicit minimum memory against the configured limit. Table~\ref{tab:hard_constraints_spec} records the predicates and diagnostics. The filters operate on the extracted requirements and the capabilities declared in the catalog.
 
-Software capabilities are verified through set operations against catalog metadata:
-\[
-h_{\mathrm{caps}}(I, c) = \mathbb{I}(I.\mathrm{req\_feats} \subseteq c.\mathrm{capabilities}) \cdot \mathbb{I}(I.\mathrm{forbid\_feats} \cap c.\mathrm{capabilities} = \emptyset).
-\]
-We follow a strict zero-assumption rule: if a package or driver is not explicitly listed in the catalog record, we assume it is absent. Dense semantic similarity cannot substitute for verified software declarations.
-
-In P2, an empty feasible set ($F = \emptyset$) is a normal, first-class outcome. If no candidate satisfies all mandatory rules, the system does not guess or quietly relax constraints. Instead, it stops and returns \texttt{no\_feasible\_candidate}. The UI highlights the exact constraint failures (for example, insufficient GPU memory or a missing library), letting the user adjust their prompt or pick a profile manually. This fail-safe behavior turns hidden under-provisioning bugs into clear, actionable notifications.
+An empty feasible set produces a no-feasible-candidate outcome. The form can surface the failed checks and let the user revise the request or select an approved option manually.
 
 \section{Multi-criteria candidate ranking}
 
@@ -195,17 +142,17 @@ The rank utility function $U(r)$ converts ordinal retrieval positions into linea
 \[
 U(r) = \max\left(0.0, \, 1.0 - \delta_{\mathrm{rank}} \cdot (r - 1)\right),
 \]
-with rank decay $\delta_{\mathrm{rank}} = 0.10$. Each drop in retrieval rank reduces the overall score by $w_{\mathrm{ret}} \cdot \delta_{\mathrm{rank}} = 0.06$. This linear formulation makes candidate promotion easy to reason about: strong user preferences alone ($w_{\mathrm{pref}} = 0.25$) can move a candidate up by four ranks ($0.25 / 0.06 \approx 4.17$). When combined with high resource efficiency ($0.25 + 0.15 = 0.40$), an attractive candidate can jump from rank 7 to rank 1.
+The rank decay is $\delta_{\mathrm{rank}}=0.10$. A lower-ranked candidate can move ahead when its preference match or resource cost compensates for the loss in retrieval utility.
 
 The cost metric $\operatorname{Cost}(c)$ enforces resource frugality: among viable candidates, P2 prefers the one with the smallest resource envelope, preserving cluster capacity for other workloads \cite{k8sresources,resourcecentral}:
 \[
 \operatorname{Cost}(c) = \frac{\alpha_{\mathrm{cpu}} \cdot \frac{c.\mathrm{cpu}}{\max \mathrm{CPU}} + \alpha_{\mathrm{ram}} \cdot \frac{c.\mathrm{ram}}{\max \mathrm{RAM}} + \alpha_{\mathrm{gpu}} \cdot \frac{c.\mathrm{gpu}}{\max \mathrm{GPU}}}{\alpha_{\mathrm{cpu}} + \alpha_{\mathrm{ram}} + \alpha_{\mathrm{gpu}}},
 \]
-where weights are set to $\alpha_{\mathrm{cpu}} = 1.0$, $\alpha_{\mathrm{ram}} = 1.0$, and $\alpha_{\mathrm{gpu}} = 2.0$, reflecting GPU scarcity.
+where CPU and RAM use their configured limits and the weights are $(1,1,2)$ for CPU, RAM and GPU. Dimensions with a zero catalog maximum are omitted from both sums.
 
 Algorithm~\ref{alg:deterministic_ranking} details candidate scoring and tie-breaking. Feasibility checks are handled directly by $\operatorname{IsFeasible}(I, c)$. If candidates share the same score, P2 resolves ties using a strict four-element tuple: descending score ($-S(c)$), ascending resource cost ($\operatorname{Cost}(c)$), ascending retrieval rank ($r$), and alphanumeric candidate ID.
 
-\begin{algorithm}[ht]{Deterministic candidate evaluation, multi-criteria scoring, and tie-breaking}
+\begin{algorithm}[htbp]{Deterministic candidate evaluation, multi-criteria scoring, and tie-breaking}
 \label{alg:deterministic_ranking}
 \begin{algorithmic}[1]
 \Require Fused candidate shortlist $L_f$, structured intent $I$, weights $(w_{\mathrm{ret}}, w_{\mathrm{pref}}, w_{\mathrm{res}})$, rank decay $\delta_{\mathrm{rank}}$
@@ -252,7 +199,7 @@ These checks prevent unvetted images or misconfigured resource limits from reach
 
 P2 adopts a two-phase preview and confirmation lifecycle to keep human users in control (Figure~\ref{fig:p2_preview_lifecycle}), adhering to established principles of human-in-the-loop automation and declarative intent fulfillment \cite{parasuraman,rfc9315}. 
 
-\begin{figure}[ht]{Two-phase preview, user confirmation, and pre-spawn binding lifecycle}
+\begin{figure}[htbp]{Two-phase preview, user confirmation, and pre-spawn binding lifecycle}
 \centering
 \includegraphics[width=0.98\textwidth]{figures/figure_3_3_preview_spawn_lifecycle.pdf}
 \label{fig:p2_preview_lifecycle}
@@ -271,7 +218,7 @@ A core property of our JupyterHub integration is zero recomputation during pod l
 
 Algorithm~\ref{alg:prespawn_enforcement} describes the hook's validation and binding steps.
 
-\begin{algorithm}[ht]{JupyterHub pre-spawn policy validation and deterministic resource binding}
+\begin{algorithm}[htbp]{JupyterHub pre-spawn policy validation and deterministic resource binding}
 \label{alg:prespawn_enforcement}
 \begin{algorithmic}[1]
 \Require Spawner instance $spawner$, catalogs $(\mathcal{P}, \mathcal{I})$, preview store $\mathcal{S}_{\mathrm{previews}}$
@@ -289,21 +236,9 @@ Algorithm~\ref{alg:prespawn_enforcement} describes the hook's validation and bin
 \end{algorithmic}
 \end{algorithm}
 
-When JupyterHub initiates pod creation, the pre-spawn hook executes before the Pod manifest reaches the Kubernetes API. The hook extracts the preview token, checks its user ID and TTL, confirms allowlist membership, and writes the CPU/memory limits and digest-pinned image directly into the spawner object. It also attaches structured audit annotations (event ID, profile, and image) to the pod metadata.
+The hook resolves the recorded profile and digest-pinned image against the active policy, sets spawner fields and attaches audit annotations. It performs no new extraction or recommendation. Software tests exercise token consumption, cross-user rejection and attempts to modify a confirmed selection. The local resource trials in Chapter~4 submit Pods directly and answer a separate question about execution under the selected allocations.
 
-Crucially, the pre-spawn hook performs no NLP parsing, vector inference, or candidate ranking. It only applies the previously accepted configuration. This zero-recomputation design avoids Time-of-Check to Time-of-Use (TOCTOU) discrepancies: the pod that starts in the cluster is guaranteed to match what the user approved during preview. In addition, removing inference from the critical launch path keeps pod startup fast, predictable, and resilient against external model outages.
-
-\subsection{Proposed extension: Policy-bounded dynamic resource overlay}
+\subsection{Policy-bounded dynamic resource overlay}
 \label{subsec:dynamic_resource_overlay}
 
-In the core implementation of the internship project, P2 operates strictly in \textbf{Catalog Mode}, mapping user intent to discrete, administrator-curated profile tiers (such as \texttt{Small}, \texttt{Medium}, or \texttt{Large}) and pre-approved immutable container images. This discrete resolution guarantees high operational predictability, auditability, and adherence to administrator-certified templates without introducing runtime resource generation risks.
-
-To address potential resource over-allocation when workloads fall between coarse static tiers, we formulate a theoretical model for fine-grained resource tailoring termed \textbf{Dynamic Resource Overlay}. Within the scope of this graduation internship, this overlay is treated as an architectural extension and future research direction for the subsequent Graduation Thesis rather than an active production runtime mechanism.
-
-Conceptually, the dynamic resource model derives continuous CPU and memory bounds from the validated intent contract $I$ (specifically utilizing the extracted task domain, estimated dataset scale $I.\mathrm{dataset\_size\_gb}$, and explicit UI hints $H_{\mathrm{user}}$). To safeguard cluster stability and prevent unconstrained resource requests, the theoretical formulation establishes three boundary guarantees:
-\begin{enumerate}
-    \item \textbf{Stepped Quantity Quantization:} Dynamically computed CPU millicores and memory megabytes must strictly reside within administrator-defined bounds $[\mathrm{min}, \mathrm{max}]$ and quantize upward to discrete step intervals $\Delta$ defined in the resource policy.
-    \item \textbf{Cluster Quota and Ratio Invariants:} Generated resource envelopes must strictly comply with enforced limit-to-request ratios and must never exceed namespace quota headroom.
-    \item \textbf{Cryptographic Policy Provenance:} Any dynamically resolved allocation binds the cryptographic SHA-256 digest of the governing policy artifact into the preview token, ensuring that unverified or outdated configurations are rejected at the pre-spawn boundary.
-\end{enumerate}
-By designating the dynamic resource overlay as an exploratory architectural module, the internship project maintains a well-defined proof-of-concept boundary while laying the theoretical groundwork for advanced cluster bin-packing evaluations in future work.
+Catalog mode selects discrete approved profiles. The optional dynamic overlay explores allocations between static tiers using explicit workload attributes. Administrator policy bounds and quantises requests and enforces request-to-limit ratios. Kubernetes admission remains responsible for current quotas and available capacity. Chapter~4 reports the dynamic policy as an exploratory condition.

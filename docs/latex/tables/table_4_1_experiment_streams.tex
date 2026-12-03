@@ -1,22 +1,15 @@
-\begin{table}[ht]{Evaluation streams, evaluated constructs, and empirical scope across project milestones}
+\begin{table}[htbp]{Evaluation streams and evidence used in the internship}
 \label{tab:experiment-streams}
 \centering
 \small
-\begin{tabular}{>{\raggedright\arraybackslash}p{2.0cm}>{\raggedright\arraybackslash}p{4.8cm}>{\raggedright\arraybackslash}p{7.2cm}}
+\begin{tabular}{p{1.2cm}p{4.0cm}p{8.0cm}}
 \toprule
-Stream & Evaluated construct & Empirical evidence scope \\
+Stream & Question & Evidence \\
 \midrule
-\multicolumn{3}{l}{\textbf{Graduation Internship Scope (Core PoC Evaluation)}} \\
-\midrule
-E1 & Recommendation quality & Offline algorithmic ranking and constraint satisfaction on development benchmark (11 paired families) \\
-E5 & Image capability \& functionality & Sandboxed container capability probes (166 recommendations) and OCI layer storage deduplication (4 approved images) \\
-PoC Deploy & PoC integration \& deployment verification & End-to-end verification of successful Pod spawning adhering to selected profile on local Kubernetes cluster (OrbStack) \\
-\midrule
-\multicolumn{3}{l}{\textbf{Graduation Thesis Roadmap (Future Evaluation Scope)}} \\
-\midrule
-E4 (Extended) & Large-scale resource profiling \& cluster simulation & Multi-node cluster simulation (50 nodes driven by real trace, 24,000 sessions) and physical Pod resource envelope profiling \\
-E2 & Prompt \& language robustness & Extended cross-lingual perturbation robustness across canonical, informal, and Vietnamese prompt variations \\
-E5 (Extended) & Multi-scale catalog \& storage scaling & Multi-scale catalog expansion and OCI layer deduplication across 8 and 16 approved images \\
+E1 & Recommendation quality & Development benchmark (83 variants in 18 families, 11 families with paired outcomes). \\
+E2 & Wording robustness & English and Vietnamese variants from the development corpus. \\
+E4 & Local resource allocation & 800 Pod trials on one OrbStack node across four resource policies. \\
+E5 & Image capability and storage & 166 evaluated recommendations and compressed OCI accounting for four approved images. \\
 \bottomrule
 \end{tabular}
 \end{table}
