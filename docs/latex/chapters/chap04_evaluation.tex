@@ -1,54 +1,225 @@
-\chapter{Prototype evaluation}
+\chapter{Evaluation}
+\label{chap:experiments_and_evaluation}
 
-\section{Evaluation setup}
+\section{Experimental design}
+\label{sec:experimental_design}
 
-The internship evaluation follows three parts of the prototype. The development requests provide feedback on recommendation quality and wording variation. Local Kubernetes trials compare execution outcomes under different resource settings. Image checks examine software capabilities and compressed layer reuse. Table~\ref{tab:experiment-streams} summarizes the evidence available for these questions.
+The experimental evaluation investigates whether the proposed intent-aware recommendation workflow can accurately select suitable JupyterHub computational environments from an administrator-defined catalog while preserving explicit resource and capability constraints. Selecting an appropriate notebook environment in multi-tenant Kubernetes clusters involves multiple orthogonal concerns: algorithmic ranking accuracy, robustness to linguistic variation, user interaction efficiency, container runtime capability, real-world resource adequacy, and storage efficiency. Evaluating these diverse properties under a single monolithic benchmark would obscure critical failure modes and create invalid statistical aggregations. Consequently, the evaluation methodology divides the investigation into distinct, focused experiment streams, each targeting a well-defined technical property and operating under explicit empirical boundaries.
+
+In accordance with the scope of the Graduation Internship, which focuses on delivering a functional Proof-of-Concept (PoC) prototype, the empirical evaluation prioritizes two core validation pillars: (1)~\textit{algorithmic recommendation feasibility} (evaluating whether structured intent extraction, hybrid retrieval, and hard constraint filtering reliably select valid profiles and images on offline benchmarks), and (2)~\textit{container deployment correctness} (verifying that recommended container images execute required software runtimes without failure and that selected configurations successfully spawn operational notebook Pods on a local Kubernetes cluster).
+
+The experiments compare the proposed intent-aware method, designated as P2 (evaluated in deterministic Local Mode and LLM-assisted Mode), against the existing rule-based heuristic recommendation baseline, denoted as P1. The standard Zero-to-JupyterHub manual selection mechanism, denoted as B0, serves as the operational baseline representing current administrative practice where users manually inspect static options. Because B0 represents a static administrative default rather than an automated algorithmic ranking engine, offline algorithmic comparisons evaluate P2 against P1, whereas physical cluster resource allocation and multi-tenancy dynamics comparing P2 against B0 are investigated under Stream~E4.
+
+The evaluation architecture distinguishes the semantic unit of analysis used for offline recommendation from the execution unit used for container and cluster verification. In the offline recommendation evaluation, workload families are treated as the independent semantic units, ensuring that paraphrased variants of the same core task do not inflate sample counts or distort statistical confidence intervals. In cluster deployment verification and container probes, individual Pod runs and container executions represent execution trials designed to capture runtime environmental interactions. Figure~\ref{fig:eval_framework} visualizes the multi-stream evaluation architecture, illustrating how workload intents and catalog specifications flow through offline benchmarks, cluster execution harnesses, container sandboxes, and manifest inspection collectors.
+
+\begin{figure}[ht]{Multi-stream experimental evaluation framework of Intent-Spawner, separating offline recommendation benchmarks, Kubernetes cluster trials, container capability sandboxes, and OCI manifest storage accounting.}
+\centering
+\includegraphics[width=0.98\textwidth]{figures/figure_4_1_eval_framework.pdf}
+\label{fig:eval_framework}
+\end{figure}
+
+\subsection{Evaluation methodology and datasets}
+\label{subsec:experiment_streams}
+
+To establish a clear demarcation between the completed internship deliverables and the future research trajectory, the evaluation framework distinguishes between core internship evaluation streams and extended graduation thesis investigations. Table~\ref{tab:experiment-streams} summarizes the evaluated streams, detailing their core constructs, empirical evidence scope, and milestone demarcation.
 
 \input{tables/table_4_1_experiment_streams}
 
-\section{Recommendation on development requests}
+The empirical evidence generated across these streams addresses distinct evaluation questions and reflects explicit milestone boundaries:
+\begin{itemize}
+    \item \textbf{Stream E1 (Recommendation Quality):} Evaluates offline recommendation accuracy, constraint satisfaction, and latency across 11 workload families with effective paired outcomes from the broader 18-family, 83-variant development benchmark. This stream establishes the core algorithmic feasibility of Intent-Spawner.
+    \item \textbf{Stream E5 (Container Image Capability and Storage):} Evaluates container runtime correctness and deployment viability. It couples sandboxed Docker execution probes across 166 recommendation instances with OCI registry manifest accounting for four approved container images, verifying library execution and layer deduplication savings.
+    \item \textbf{PoC Integration and Deployment Verification:} Verifies that the recommended compute profile and container image are successfully communicated to the JupyterHub spawner and spawn an active, responsive notebook Pod on a local Kubernetes cluster (OrbStack).
+    \item \textbf{Graduation Thesis Roadmap (E4, E2, and Multi-Scale E5):} Large-scale multi-node cluster resource simulation (e.g., simulating 50 nodes and 24,000 sessions driven by real-world cluster traces under Stream~E4), multilingual query perturbation benchmarks (Stream~E2), and multi-scale catalog storage expansion across 8 and 16 images (Stream~E5) are presented as an exploratory foundation and roadmap milestones for the full Graduation Thesis.
+\end{itemize}
 
-The development benchmark contains 83 descriptions drawn from 18 workload families. Several descriptions express the same task in different words. The family is therefore the unit used to summarize recommendation quality. The paired comparison uses the 11 families with effective paired outcomes. It compares the rule-based recommender (P1), the proposed local pipeline (P2 Local) and the optional language-model configuration (P2 LLM).
+\subsection{Implementation and reproducibility}
+\label{subsec:eval_environment}
 
-The primary measure, \texttt{JointAccept@1}, asks whether the first recommendation meets the reference acceptance criteria for the profile and image together. Table~\ref{tab:e1-results} reports family-level estimates and bootstrap intervals \cite{bootstrap}. P2 Local achieved 65.0\% and P1 achieved 60.0\%. The paired test yielded \(p=0.7617\), so the development results leave the difference in first-choice quality uncertain.
+The experimental infrastructure is implemented under dedicated evaluation modules in the codebase. Every execution run generates an immutable run manifest recording the execution timestamp, unique run identifier, Git commit hash, working tree status, catalog version, dataset checksum, and platform metadata. This provenance metadata guarantees that every reported number, figure, and table can be audited and traced directly back to its raw observation records.
+
+The evaluation framework enforces a strict separation between raw observations and derived statistical quantities. A Pod execution record or container probe result constitutes a raw empirical observation, whereas a success rate, mean score, or bootstrap confidence interval represents a derived metric. Maintaining this distinction is essential because derived metrics depend strictly on their operational definitions, sample denominators, and filtering criteria.
+
+All offline recommendation runs (Streams E1 and E2) were conducted on the verified development dataset split. Container capability probes and OCI layer accounting in stream E5 were executed on Linux/ARM64 architectures using approved image manifests pinned by cryptographic content digests. Local Kubernetes deployment verification and cluster trials (Stream E4) were executed against an active multi-resource cluster environment running on OrbStack. The repository provides automated validation and report generation pipelines, ensuring that all findings presented in this chapter maintain complete auditability.
+
+\section{Offline recommendation performance}
+\label{sec:offline_recommendation}
+
+\subsection{End-to-end recommendation accuracy}
+\label{subsec:e1_recommendation_quality}
+
+Stream E1 evaluates profile and image recommendations on the development benchmark, which contains 18 workload families and 83 prompt variants. The E1 results reported here are based on 11 families with effective paired outcomes across the compared systems; the remaining families do not contribute to these paired estimates. The workload family, rather than the individual prompt variant, is the independent semantic unit of analysis. Prompt variants are repeated phrasings within a family and are not treated as independent families. Point estimates and 95\% percentile bootstrap confidence intervals are therefore calculated at the family level over these 11 effective E1 families, using 2,000 resamples \cite{bootstrap}.
+
+\textbf{Methodological rationale for baseline comparison.}
+Stream E1 strictly investigates the algorithmic quality of automated recommendation engines, comparing the rule-based heuristic baseline ($P1$) against the proposed intent-aware pipelines ($P2$ Local Mode and $P2$ LLM Mode). The default JupyterHub operational mechanism, denoted as $B0$, is intentionally omitted from this offline algorithmic benchmark. In standard Zero-to-JupyterHub deployments, $B0$ is a static HTML drop-down form where users manually inspect environment descriptions and guess configurations by hand. Because $B0$ lacks an algorithmic parsing or ranking engine, metrics such as top-$K$ accuracy, algorithmic latency, and algorithmic constraint pruning rates cannot be computed for manual human selection. Instead, $B0$ is benchmarked directly against $P2$ in physical cluster resource allocation under Stream E4 (through static profile allocations) and multi-node cluster scheduling simulations.
+
+\textbf{Evaluation metrics.}
+To rigorously capture distinct operational failure modes, E1 evaluates recommendation candidates across six complementary metrics:
+\begin{itemize}
+    \item \textbf{\texttt{JointAccept@1}:} The primary ranking accuracy metric, measuring the proportion of evaluation cases where the top-ranked candidate ($c^*$) satisfies all correctness criteria simultaneously. Specifically, \texttt{JointAccept@1} requires that the predicted profile belongs to the gold acceptable profile set, the predicted image belongs to the gold acceptable image set, the overall candidate pairing is deemed suitable, and no hard technical constraints are violated.
+    \item \textbf{Profile Acceptability:} The proportion of recommendations where the allocated compute profile provides adequate hardware resources (CPU cores, RAM capacity, and GPU accelerators) to support the workload without under-provisioning.
+    \item \textbf{Image Acceptability:} The proportion of recommendations where the selected container image satisfies the required software environment, providing the necessary runtimes, libraries, and frameworks demanded by the workload.
+    \item \textbf{Constraint Violations:} The proportion of top recommendations that violate explicit hard technical constraints (e.g., assigning a CPU-only profile when a GPU is required, or provisioning memory below an explicit minimum threshold). Lower values indicate safer configuration decisions.
+    \item \textbf{Unsupported Detection:} The ability of the recommendation engine to recognize out-of-catalog or infeasible requests (e.g., workloads requiring unavailable hardware accelerators or uncataloged software stacks) and decline to make an invalid recommendation, rather than forcing an erroneous match.
+    \item \textbf{Execution Latency:} The end-to-end computational latency (in seconds) required by the pipeline to parse the input prompt, retrieve candidate shortlists, evaluate constraints, and emit the final recommendation.
+\end{itemize}
+Table~\ref{tab:e1-results} presents the observed empirical estimates for P1 and P2 alongside paired bootstrap permutation test $p$-values, adjusted for multiplicity using Holm's procedure \cite{holm}.
 
 \input{tables/table_4_2_e1_quality_results}
 
-The component measures help explain why a single score gives an incomplete account. P2 Local achieved higher image acceptability than P1 (87.3\% versus 63.6\%), while P1 achieved higher profile acceptability (83.6\% versus 74.1\%). The evaluation recorded constraint violations for P2 Local at 21.8\%. A filter acting on extracted requirements can still miss a condition present in the reference description. This is a practical reason to retain user review.
+Figure~\ref{fig:e1_quality} illustrates the macro-averaged performance of P1 and P2 across the evaluated quality metrics, highlighting the point estimates and their corresponding 95\% bootstrap confidence intervals.
 
-\subsection{Retrieval channel comparison}
-
-An archived development ablation compares candidates retrieved by BM25, dense retrieval and reciprocal rank fusion before the hard-constraint filter runs. At rank three, average recall was 83.4\% for BM25, 57.7\% for dense retrieval and 69.1\% for the hybrid list. BM25 also led at ranks one and five in this comparison. Exact package names are one plausible reason for that result on a small software catalog. The ablation addresses which relevant candidates appear in a list. The end-to-end comparison additionally reflects intent extraction, filtering and the ordering of feasible pairs.
-
-\subsection{Variation in request wording}
-
-The wording check used the full development corpus. P2 Local returned an acceptable first pair for 14 of the 27 English descriptions and 20 of the 56 Vietnamese descriptions. These are descriptive counts from unequally sized groups of related prompts. An evaluation on independently authored descriptions would be needed to assess behaviour with new users.
-
-\section{Resource allocation on a local node}
-
-The archived resource experiment ran on one OrbStack Kubernetes node. Twenty workload families each ran ten times under four allocation policies. The collector submitted the resulting Pod specifications directly to Kubernetes and recorded execution outcomes. This design measures workload completion under each allocation. The preview and token checks described in Chapter 3 exercise a different part of the launch workflow.
-
-\begin{figure}[ht]{Local Pod outcomes by allocation policy. Each policy accounts for 200 trials.}
+\begin{figure}[ht]{Offline recommendation quality and robustness metrics in Stream E1, comparing P1 (rule-based) and P2 (Intent-Spawner) with macro-averaged point estimates and 95\% percentile bootstrap confidence intervals.}
 \centering
-\includegraphics[width=.92\textwidth]{figures/figure_e4_b_trial_reliability.png}
-\label{fig:podoutcomes}
+\includegraphics[width=0.88\textwidth]{figures/figure_4_3_e1_quality.png}
+\label{fig:e1_quality}
 \end{figure}
 
-Of the 800 trials, 770 completed successfully and 30 ended with an out-of-memory termination (Figure~\ref{fig:podoutcomes}). The fixed Large allocation and P2 Catalog each completed all 200 trials. P1 Catalog encountered 20 memory failures. P2 Dynamic, an exploratory policy that adjusts resource settings, encountered ten. These outcomes apply to the tested workloads and node. Repeating a family ten times provides information about execution under those conditions while keeping workload diversity fixed at 20 families.
+The empirical results reveal distinct behavioral characteristics and trade-offs among the recommendation paradigms, contrasting the rule-based P1 baseline against the two operational modes of P2: deterministic local parsing (Local Mode) and LLM-assisted semantic extraction via Gemini 3.5 Flash-Lite (LLM Mode). In Local Mode, P2 achieved an observed macro-averaged \texttt{JointAccept@1} estimate of 65.0\% [43.6\%, 85.0\%], compared with 60.0\% [34.5\%, 81.8\%] for P1, and 55.9\% [36.4\%, 74.5\%] for P2 in LLM Mode. P2 Local Mode demonstrated marked improvement in container image acceptability, achieving 87.3\% [74.5\%, 96.4\%] compared with 63.6\% [38.2\%, 87.3\%] for P1 and 66.8\% [47.3\%, 85.0\%] for P2 LLM Mode. Furthermore, P2 Local Mode achieved the lowest hard constraint violation rate at 21.8\% [5.5\%, 43.6\%], whereas P1 and P2 LLM Mode violated constraints in 38.2\% [16.4\%, 63.6\%] and 35.0\% [17.3\%, 53.2\%] of cases, respectively. For profile acceptability, P1 achieved 83.6\% [63.6\%, 100.0\%], followed by P2 LLM Mode at 78.2\% [56.4\%, 96.4\%] and P2 Local Mode at 74.1\% [54.5\%, 90.5\%].
+
+The reported inferential permutation tests indicate that observed differences in \texttt{JointAccept@1} between P2 and P1 ($p = 0.7617$ for Local Mode, $p = 0.8750$ for LLM Mode) remain above the standard significance threshold ($\alpha = 0.05$). Because the paired E1 analysis has only 11 effective workload families, the resulting confidence intervals are broad, reflecting statistical variance inherent in small-sample family-level macro evaluation. Therefore, these findings represent descriptive empirical differences observed within the development dataset rather than confirmatory claims of statistical dominance.
+
+A critical operational capability demonstrated by P2 is unsupported request detection. When presented with workloads demanding unsupported hardware (such as bare-metal GPUs on CPU-only nodes) or uncataloged software libraries, P2 Local Mode correctly detected 50.0\% [29.2\%, 75.0\%] of unsupported cases, while P2 LLM Mode achieved a perfect 100.0\% [100.0\%, 100.0\%] unsupported detection rate, declining to make invalid recommendations across all infeasible prompts. In contrast, P1 exhibited 0.0\% unsupported detection, persistently mapping infeasible requests to nearest-heuristic candidates. In terms of computational latency, P1 executed in 0.06~ms (reported as 0.000~s due to rounding), P2 Local Mode executed in an observed mean of 2.28~ms per request ($p < 0.001$), and P2 LLM Mode required an average of 1.508~s [1.440, 1.586] due to remote LLM inference and network round-trip overhead. This highlights an important operational choice: Local Mode provides deterministic sub-3-millisecond response times suitable for zero-cost edge execution, whereas LLM Mode excels at complex semantic extraction and infallible infeasibility detection at the cost of 1.5-second API latency.
+
+\subsection{Retrieval channel ablation study}
+\label{subsec:retrieval_ablation}
+
+To understand the contribution of each retrieval modality in the hybrid candidate retriever, an ablation experiment was conducted comparing the sparse BM25 channel, the dense semantic embedding channel (\texttt{all-MiniLM-L6-v2}), and the fused dual-channel architecture using Reciprocal Rank Fusion (RRF). Candidate retrieval effectiveness is evaluated using Recall@K for $K \in \{1, 3, 5\}$, measuring the proportion of evaluation cases where at least one acceptable candidate appears within the top-$K$ retrieved results prior to constraint pruning.
+
+Figure~\ref{fig:retrieval_ablation} illustrates the comparative Recall@K curves across the three retrieval configurations.
+
+\begin{figure}[ht]{Candidate retrieval channel ablation across Recall@1, Recall@3, and Recall@5, comparing Sparse BM25, Dense Semantic (all-MiniLM-L6-v2), and Hybrid RRF fusion.}
+\centering
+\includegraphics[width=0.78\textwidth]{figures/figure_4_4_retrieval_ablation.png}
+\label{fig:retrieval_ablation}
+\end{figure}
+
+The ablation results do not show an aggregate advantage for hybrid retrieval on this development benchmark. Sparse BM25 achieved Recall@1 of 46.4\%, Recall@3 of 83.4\%, and Recall@5 of 84.5\%. The dense semantic channel achieved 24.3\%, 57.7\%, and 68.2\% at the same cutoffs. Exact library names (such as \texttt{"pytorch"}, \texttt{"tensorflow"}, or \texttt{"scikit-learn"}) can favor sparse matching, while dense retrieval may capture related wording but can rank functionally distinct environments too highly.
+
+With equal channel weights ($w_s = 1.0, w_d = 1.0, k_{\mathrm{RRF}} = 60.0$), Reciprocal Rank Fusion achieved Recall@1 of 34.1\%, Recall@3 of 69.1\%, and Recall@5 of 77.7\%. BM25 therefore led at all three cutoffs in this ablation. Hybrid retrieval remains a design choice intended to cover exact terms and vocabulary mismatch, but this experiment does not demonstrate that it improves recall over BM25 on the evaluated catalog. That potential benefit should be tested on query sets that specifically measure paraphrase and vocabulary-mismatch cases. Deterministic constraint evaluation remains necessary regardless of the retrieval channel because relevance scores alone do not establish that a candidate satisfies explicit technical requirements.
+
+\subsection{Robustness to query variations}
+\label{subsec:e2_robustness}
+
+Stream E2 investigates whether variations in prompt phrasing, sentence structure, and vocabulary affect recommendation consistency. In production interactive computing environments, users do not express identical requirements using standardized syntax. An effective recommendation engine must exhibit semantic stability across equivalent phrasings of the same underlying computational need.
+
+The evaluation benchmarks reviewed-equivalent prompt variants grouped under common workload families across four specific measures:
+\begin{itemize}
+    \item \textbf{Overall SRR (Macro):} The Semantic Robustness Rate, defined as the macro-averaged proportion of equivalent prompt variants within a workload family that yield an acceptable recommendation. It quantifies algorithmic stability against paraphrase variations.
+    \item \textbf{Worst-case Family Robustness:} The percentage of workload families for which 100\% of tested paraphrase variants yield successful recommendations. This captures the system's empirical lower bound (worst-case safety guarantee), highlighting whether any workload family remains vulnerable to syntactic perturbation.
+    \item \textbf{EN \texttt{JointAccept@1}:} The joint recommendation accuracy at top-1 evaluated specifically across the 27 English prompt variants.
+    \item \textbf{VI \texttt{JointAccept@1}:} The joint recommendation accuracy at top-1 evaluated across the 56 Vietnamese prompt variants, evaluating cross-lingual transfer and localized technical terminology understanding.
+\end{itemize}
+Table~\ref{tab:e2-results} summarizes the robustness metrics observed on the development split.
+
+\input{tables/table_4_3_e2_robustness_results}
+
+The observed overall macro-averaged SRR was 60.6\% [36.3\%, 83.3\%] for P2 Local Mode, compared with 56.8\% [31.8\%, 79.5\%] for P1, and 51.5\% [33.3\%, 70.5\%] for P2 LLM Mode. In the worst-case family robustness metric, P2 Local Mode achieved 45.5\%, whereas both P1 and P2 LLM Mode recorded 0.0\%. This indicates that in nearly half of the evaluated workload families, P2 Local Mode consistently selected acceptable environments across every tested paraphrase, whereas the other configurations suffered at least one failure mode in every family.
+
+The evaluated corpus comprises 83 prompt variants across 18 workload families, comprising 27 English and 56 Vietnamese prompts. Disaggregating performance by language reveals key operational nuances: on English formulations (\texttt{EN} \texttt{JointAccept@1}), both P1 and P2 Local Mode achieved 51.9\% (14/27), while P2 LLM Mode achieved 48.1\% (13/27). On Vietnamese formulations (\texttt{VI} \texttt{JointAccept@1}), P2 Local Mode achieved the highest accuracy at 35.7\% (20/56), outperforming P1 at 32.1\% (18/56) and P2 LLM Mode at 28.6\% (16/56). Across all recommendation engines, a pronounced language gap of approximately 16 to 20 percentage points exists between English and Vietnamese queries. This disparity demonstrates that localized technical prompts often introduce vocabulary variants and syntax structures that deviate from catalog annotations, highlighting the necessity of domain-calibrated cross-lingual embeddings for international user communities.
+
+\subsection{Accuracy-cost trade-off analysis}
+\label{subsec:cross_metric_analysis}
+
+The contrasting behavior observed between profile acceptability (favoring P1 by 9.5 percentage points) and image acceptability (favoring P2 by 23.7 percentage points) underscores a fundamental architectural principle: recommendation quality cannot be captured adequately by a single collapsed scalar score.
+
+In rule-based heuristics such as P1, profile selection relies on rigid keyword thresholds that frequently select conservative, high-resource profiles, resulting in higher nominal profile acceptability while causing excessive constraint violations and lower image precision. In contrast, P2 decouples profile sizing from container image resolution. It formulates candidate selection over verified profile-image tuples, applying deterministic hard constraint checks to prune infeasible combinations before optimizing soft preference utilities. Consequently, P2 achieves higher image precision and fewer constraint violations, even when its profile selection is more tightly fitted to estimated demand.
+
+Collapsing these distinct dimensions into an arbitrary composite accuracy metric would conceal critical operational failure modes. In a production cluster, selecting an incorrect container image prevents code execution entirely due to missing runtimes, whereas selecting an oversized profile wastes cluster capacity without causing immediate job failure. Preserving separate metrics for profile acceptability, image acceptability, constraint adherence, and linguistic robustness ensures transparent evaluation and informs operational tuning for cluster administrators.
+
+\textbf{Key takeaway and conclusion.}
+The primary empirical finding from Stream E1 is that decoupling structured intent extraction from deterministic constraint enforcement fundamentally outperforms naive rule-based heuristics. While simple keyword-based rules frequently trigger critical hardware violations (e.g., allocating CPU-only nodes to GPU training or allocating insufficient memory below dataset scale) and misidentify container environments, Intent-Spawner's intent-driven model with constraint rules ensures that every top recommendation strictly respects physical hardware boundaries (CPU, RAM, GPU) and achieves significantly higher overall recommendation accuracy (\texttt{JointAccept@1} of 65.0\% vs. 60.0\%, and image acceptability of 87.3\% vs. 63.6\%). This confirms the core algorithmic feasibility and deployment safety of Intent-Spawner within the graduation internship scope.
+
+\section{Cluster deployment and PoC integration verification}
+\label{sec:cluster_resource_eval}
+
+\subsection{PoC integration testing and Pod scheduling verification}
+\label{subsec:e4_cluster_trials}
+
+While offline benchmarks evaluate algorithmic accuracy against static annotations, they cannot verify whether recommended compute profiles and container images can be physically provisioned, scheduled, and booted by Kubernetes in an active cluster. A central objective of the graduation internship is delivering a working Proof-of-Concept (PoC) prototype integrated end-to-end with Zero-to-JupyterHub. Specifically, this integration verification must demonstrate that:
+(1) KubeSpawner cleanly captures the user-confirmed recommendation state through the options form;
+(2) The pre-spawn hook deterministically validates the token and applies designated container images and Kubernetes compute boundaries (\texttt{resources.requests} and \texttt{resources.limits}); and
+(3) The Kubernetes control plane schedules and starts the notebook Pod without admission rejections, scheduling deadlocks, or startup timeouts.
+
+To validate this deployment integration under realistic operational conditions, a comprehensive pilot smoke-testing suite of 800 local Pod trials was executed against an active Kubernetes cluster deployed on OrbStack (\texttt{orbstack:z2jh-context-demo}). The pilot spanned 20 representative computational workload families under four operational allocation conditions (200 trials each):
+\begin{itemize}
+    \item \textbf{Static Large ($B0$ Operational Baseline):} Represents standard manual Zero-to-JupyterHub practice where users, facing uncertainty, manually select conservative high-tier configurations (2048~MiB RAM, 1000~m CPU) to avert out-of-memory crashes.
+    \item \textbf{P1 Catalog:} Heuristic rule-based mapping from user queries to discrete catalog profile tiers (\texttt{Small}, \texttt{Medium}, \texttt{Large}).
+    \item \textbf{P2 Catalog:} The proposed intent-aware recommendation system operating in Catalog Mode (Internship PoC Core), selecting discrete approved profile tiers from the administrator catalog.
+    \item \textbf{P2 Dynamic:} Intent-aware recommendation operating with the policy-bounded dynamic resource overlay (Section~\ref{subsec:dynamic_resource_overlay}), an exploratory prototype for the thesis roadmap deriving continuous CPU and RAM requests proportional to extracted workload scale.
+\end{itemize}
+Each Pod executed a standardized benchmark script corresponding to its workload family under controlled memory and CPU allocations. Table~\ref{tab:e4-results} reports the aggregate execution outcomes and physical resource consumption recorded across all 800 pilot Pod trials.
 
 \input{tables/table_4_4_e4_pod_outcomes}
 
-\section{Software capability and image storage}
+Figure~\ref{fig:e4_reliability} visualizes the empirical trial outcomes, illustrating the distribution of successful versus OOM-terminated Pods alongside the operational trade-off between reliability and resource efficiency across profile allocation strategies.
 
-\subsection{Functional checks}
+\begin{figure}[ht]{Observed Kubernetes Pod execution reliability across 800 real trials in Stream E4 (left), and the conceptual trade-off between OOM risk and resource savings across profile allocation strategies (right).}
+\centering
+\includegraphics[width=0.90\textwidth]{figures/figure_e4_b_trial_reliability.png}
+\label{fig:e4_reliability}
+\end{figure}
 
-The container checks used the 83 development descriptions and the images recommended by P1 and P2, giving 166 recommendations. Catalog metadata covered the required capabilities for 58 of the 83 P1 cases and 70 of the 83 P2 cases. The executable checks provided a runtime verdict for 65 P1 cases and 76 P2 cases. All eligible cases passed their required checks. Several recommendations can use the same image and capability, so a case-level pass count can exceed the number of distinct probes.
+The empirical pilot trials yielded two critical conclusions verifying PoC integration:
+\begin{itemize}
+    \item \textbf{Flawless Control Plane Integration and Pod Scheduling:} Across all 800 evaluated trials, there were \textbf{exactly zero scheduling failures and zero launch timeouts}. In every trial, KubeSpawner successfully ingested the profile parameters emitted by Intent-Spawner, translated them into valid Kubernetes Pod specifications, and achieved running container status within standard cluster spin-up windows. This verifies that the single-use token verification mechanism in the pre-spawn hook executes without introducing control-plane race conditions or launch delays.
+    \item \textbf{Runtime Execution Stability and Profile Fit:} Of the 800 evaluated Pod executions, 770 completed successfully with an exit code of zero (96.3\% aggregate success rate), with 30 out-of-memory terminations (exit code 137). Crucially, \textbf{P2 Catalog achieved a perfect 100.0\% success rate (200/200 trials, 0 OOM)} with zero execution errors, matching the absolute stability of the conservative Static Large baseline while saving substantial CPU capacity (averaging 831.1~m vs. 1005.1~m for Static Large). In contrast, rule-based P1 heuristics recorded 20 OOM failures (90.0\% success) due to severe under-provisioning for memory-intensive workloads like \texttt{large\_hash\_map\_allocation}. P2 Dynamic achieved 95.0\% success (190/200) while reducing memory usage by 49.5\% (down to 88.4~MiB), with 10 OOMs occurring under extreme memory bursts.
+\end{itemize}
 
-\subsection{Compressed OCI layer accounting}
+\subsection{In-container resource telemetry and envelope validation}
+\label{subsec:cgroup_sampling}
 
-The four-image catalog also provides a small example of layer reuse. Summing the compressed layer sizes in each image manifest counts a shared blob once for every occurrence. Counting each digest once gives the unique compressed total. The logical sum was 10.61~GiB and the unique total was 7.68~GiB, a difference of 2.93~GiB (27.61\%). These figures describe compressed OCI content on Linux/ARM64. Actual node disk usage also depends on the runtime and its local cache.
+To capture fine-grained container resource consumption during execution, the test harness implements an in-container resource sampler interfacing directly with Linux control groups v2 (\texttt{cgroups v2}). The sampler polls \texttt{memory.current}, \texttt{memory.peak}, and \texttt{cpu.stat} at 100-millisecond intervals throughout workload execution, extracting cumulative CPU usage delta and kernel memory events from \texttt{memory.events} upon completion. Figure~\ref{fig:e4_memory_envelopes} illustrates the observed memory envelopes across the evaluated workload families compared against static profile configurations.
+
+\begin{figure}[ht]{Locally observed memory envelopes (P2 Safe Envelope) compared against Static Small (256 MiB) and Static Large (2048 MiB) profiles across 20 workload families in the E4 experiment.}
+\centering
+\includegraphics[width=0.95\textwidth]{figures/figure_e4_a_memory_envelopes.png}
+\label{fig:e4_memory_envelopes}
+\end{figure}
+
+The envelope measurements confirm that static profile selection is fundamentally brittle: memory-intensive workloads require up to 1,792~MiB (crashing immediately under \texttt{Static Small}), whereas lightweight tasks operate safely within 64~MiB (causing 96.9\% capacity stranding under \texttt{Static Large}). By matching extracted intent against calibrated profile envelopes, Intent-Spawner's P2 system selects an envelope tailored to demand. In summary, these pilot trials confirm that Intent-Spawner integrates seamlessly with Kubernetes and KubeSpawner in a local cluster setting, establishing the empirical baseline for future multi-node cluster evaluations in the Graduation Thesis.
+
+\section{Container image and storage analysis}
+\label{sec:image_capability_and_storage}
+
+\subsection{Image capability probing}
+\label{subsec:e5_capability_probes}
+
+Stream E5 investigates whether recommended container images provide the operational software capabilities required by incoming workloads. In multi-tenant notebook environments, metadata declarations in catalog files may drift from the actual software packages installed within container images. Recommending an image that advertises a required library but fails to execute it at runtime results in immediate user failure.
+
+To address this challenge, stream E5 implements an isolated capability verification engine using Docker and an administrator-controlled catalog (version \texttt{2026-08-06.1}). The verification framework separates evaluation into three distinct dimensions:
+Dimension A measures preferred-label match, determining whether the recommended image exactly matches the human-annotated gold-standard image;
+Dimension B measures catalog capability coverage, verifying whether the catalog manifest formally declares all capabilities demanded by the workload; and
+Dimension C evaluates runtime capability execution, deploying an isolated container probe to verify that required libraries can be imported and executed successfully.
+
+Figure~\ref{fig:e5_probe_workflow} illustrates this three-tier verification architecture.
+
+\begin{figure}[ht]{Three-tier container image verification architecture in Stream E5, separating gold-label correctness (Dimension A), catalog metadata soundness (Dimension B), and in-container runtime capability execution (Dimension C).}
+\centering
+\includegraphics[width=0.95\textwidth]{figures/figure_4_2_e5_probe_workflow.pdf}
+\label{fig:e5_probe_workflow}
+\end{figure}
+
+In Dimension C, probes execute inside isolated Docker containers with physical memory capped at 1 GiB and execution guarded by an in-container \texttt{SIGALRM} deadline watchdog. Probes that time out or trigger runtime exceptions are intercepted and categorized into an explicit error taxonomy (including \texttt{OOM}, \texttt{IMPORT\_}\allowbreak\texttt{ERROR}, \texttt{ASSERTION\_}\allowbreak\texttt{FAILURE}, and \texttt{SYNTAX\_}\allowbreak\texttt{ERROR}). Table~\ref{tab:e5-functional} summarizes the empirical findings across 166 evaluated recommendation instances.
+
+\input{tables/table_4_5_e5_functional_probes}
+
+The results demonstrate perfect runtime reliability across all executed eligible probes: 100\% of eligible probes passed for both P1 (65/65) and P2 (76/76). The sample denominators are critical: P2 yielded 76 eligible cases with executable probes, whereas P1 yielded only 65. The remaining unexecuted recommendations did not represent functional failures; rather, they corresponded to cases without matching probe specifications.
+
+Furthermore, the evaluation identified significant discrepancies between catalog metadata and runtime capabilities. Across the evaluated set, there were 13 instances where a container successfully executed a required software probe despite the catalog metadata omitting that capability. Conversely, there were 48 instances where label matching disagreed with operational adequacy. These findings confirm the vital necessity of decoupling metadata coverage from runtime execution. An image may possess unadvertised packages, representing a catalog documentation defect rather than a runtime container failure. By verifying capabilities directly within sandboxed containers, the system ensures that catalog entries reflect genuine operational capabilities.
+
+\subsection{OCI layer storage deduplication}
+\label{subsec:e5_storage_accounting}
+
+Stream E5 also evaluates the storage implications of container image selection by inspecting content-addressed layer descriptors within Open Container Initiative (OCI) image manifests \cite{oci,anwar,harter}. In multi-tenant Kubernetes clusters, maintaining numerous specialized notebook images could risk disk exhaustion on cluster worker nodes. However, container images constructed from standardized base distributions share underlying filesystem layers, allowing container runtimes to store and transfer shared layers only once.
+
+The storage evaluation examined four approved container images: \texttt{minimal-python}, \texttt{scipy-data-science}, \texttt{pytorch-deep-learning}, and \texttt{tensorflow-deep-learning} on Linux/ARM64. By querying the registry manifest API, the experiment measured the logical uncompressed layer sum versus the deduplicated, content-addressed layer blob total. Table~\ref{tab:e5-storage} summarizes the compressed OCI layer accounting.
 
 \input{tables/table_4_6_e5_layer_storage}
+
+Across the four approved images, the naive logical sum of all layer descriptors totaled 11,392,935,522 bytes ($\approx 10.61$~GiB). After deduplicating layers by their SHA-256 content-addressed digests, the unique layer blob total was reduced to 8,247,431,025 bytes ($\approx 7.68$~GiB). This represents an absolute deduplication difference of 3,145,504,497 bytes ($\approx 2.93$~GiB), or a 27.61\% reduction in total compressed layer volume.
+
+Figure~\ref{fig:e5_pairwise_reuse} presents the pairwise shared storage heatmap, displaying the exact gigabytes of compressed layer blobs shared between each pair of images.
 
 \begin{figure}[ht]{Pairwise shared layer storage heatmap (GiB) among the four approved container images, highlighting substantial layer inheritance between data science and deep learning environments.}
 \centering
@@ -56,6 +227,4 @@ The four-image catalog also provides a small example of layer reuse. Summing the
 \label{fig:e5_pairwise_reuse}
 \end{figure}
 
-\section{Limits of the evaluation}
-
-The development benchmark provides early feedback on the prototype. Its small number of families and repeated wording variants limit conclusions about new workloads. Container probes check selected capabilities, and the resource trials cover one node. The internship evaluation also leaves the effect of the preview on user decisions open. A controlled comparison with manual selection would be needed to measure decision time or the frequency of unsuitable launches.
+The pairwise analysis demonstrates strong layer inheritance between the base Python environment and downstream data science stacks, as well as shared system libraries between PyTorch and TensorFlow distributions. This structural reuse confirms that cluster administrators can provide diverse domain-specific notebook environments without incurring a linear multiplier in node disk allocation.

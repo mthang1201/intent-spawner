@@ -1,7 +1,7 @@
 \begin{table}[ht]{Administrator-defined resource profiles and approved notebook images}
 \label{tab:candidate_catalog_spec}
 \centering\footnotesize
-\begin{tabular}{p{2.1cm}p{2.0cm}p{2.0cm}p{2.0cm}p{4.5cm}}
+\begin{tabular}{p{2.5cm}p{2.2cm}p{2.2cm}p{2.2cm}p{4.2cm}}
 \toprule
 \textbf{Profile Name} & \textbf{CPU Request} & \textbf{CPU Limit} & \textbf{RAM Limit} & \textbf{Default Target Workloads} \\
 \midrule
@@ -9,12 +9,12 @@
 \texttt{medium} & 0.5 cores (500m) & 1.0 cores (1000m)& 1024 MiB (1 GiB) & Data exploration, tabular processing \\
 \texttt{large}  & 1.5 cores (1500m)& 2.0 cores (2000m)& 2048 MiB (2 GiB) & Classical ML training, deep learning \\
 \midrule
-\multicolumn{2}{l}{\textbf{Approved image}} & \multicolumn{3}{l}{\textbf{Example capabilities}} \\
+\textbf{Image ID} & \textbf{Display Name} & \textbf{Digest Pinning (Immutable OCI)} & \textbf{Key Pre-installed Capabilities} \\
 \midrule
-\multicolumn{2}{p{4.1cm}}{Minimal Python} & \multicolumn{3}{p{8.5cm}}{Python, JupyterLab and shell utilities} \\
-\multicolumn{2}{p{4.1cm}}{SciPy Data Science} & \multicolumn{3}{p{8.5cm}}{NumPy, pandas, SciPy and scikit-learn} \\
-\multicolumn{2}{p{4.1cm}}{PyTorch Deep Learning} & \multicolumn{3}{p{8.5cm}}{PyTorch, torchvision and torchaudio} \\
-\multicolumn{2}{p{4.1cm}}{TensorFlow Deep Learning} & \multicolumn{3}{p{8.5cm}}{TensorFlow and Keras} \\
+\texttt{minimal-python}   & Minimal Python       & \texttt{sha256:a153ceb...} & Python, JupyterLab, shell utilities \\
+\texttt{scipy-data-science}& SciPy Data Science  & \texttt{sha256:1a91a69...} & NumPy, pandas, SciPy, scikit-learn \\
+\texttt{pytorch-deep-learning}& PyTorch Deep Learning & \texttt{sha256:69c7282...} & PyTorch, torchvision, torchaudio, CUDA \\
+\texttt{tensorflow-deep-learning}& TensorFlow DL   & \texttt{sha256:25ddc4f...} & TensorFlow, Keras, CUDA user-space \\
 \bottomrule
 \end{tabular}
 \end{table}

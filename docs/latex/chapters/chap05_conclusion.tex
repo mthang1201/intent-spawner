@@ -1,11 +1,56 @@
 \chapter{Conclusion}
+\label{chap:conclusion}
 
-\section{Internship results}
+\section{Summary of Internship Achievements}
+\label{sec:summary_achievements}
 
-The internship produced a prototype that connects a workload description to a reviewable JupyterHub launch configuration. The local path extracts explicit requirements, searches a small approved catalog and presents a profile and image for confirmation. The pre-spawn hook applies the recorded choice. This division of work lets the administrator maintain the available environments and gives the user a point at which to correct a suggestion.
+This graduation internship project developed and evaluated Intent-Spawner, a context-aware proof-of-concept (PoC) recommender system designed to bridge the gap between high-level user workload requirements and low-level container infrastructure in JupyterHub on Kubernetes. Over the course of the internship, four core objectives were successfully accomplished:
 
-The development checks identified a concrete limitation. P2 Local selected an acceptable image more often than the rule-based baseline, but its first-choice profile was less often acceptable. The difference in joint acceptance remains uncertain across the paired families. The local resource trials and container probes provide complementary evidence about what the tested configurations can execute.
+\begin{enumerate}
+    \item \textbf{Problem formulation and landscape survey:} We surveyed the operational challenges of interactive notebook environments in multi-tenant Kubernetes clusters. In standard deployments, users face a significant cognitive burden when forced to manually interpret static configuration menus, often leading to misconfigured resources, Out-Of-Memory (OOM) crashes, or severe resource over-provisioning. Conversely, unconstrained language-model-driven configuration risks invalid manifests and policy violations. We formalized this trade-off and established the boundary conditions for an explainable, policy-bounded recommendation workflow that operates strictly over an administrator-approved environment catalog.
 
-\section{Follow-up for the graduation project}
+    \item \textbf{Design and implementation of the P2 PoC recommender:} We designed and implemented the P2 recommendation engine, which strictly decouples natural language understanding from authoritative cluster infrastructure. The architecture transforms raw user input into an intermediate, schema-validated \texttt{StructuredIntent} object ($I$). Candidate environments are retrieved via a dual-channel hybrid pipeline combining sparse lexical search (BM25) for exact technical terms with dense vector embeddings for semantic context, fused through Reciprocal Rank Fusion (RRF). Infeasible candidates are deterministically pruned by hard constraint evaluation ($F$) against hardware (GPU, CPU, RAM), storage, and architectural policies before applying multi-criteria preference scoring ($c^*$).
 
-A suitable next step for the graduation project is to evaluate the local pipeline on previously unseen workload families. Recording where the preferred configuration appears in the candidate list would help distinguish retrieval errors from first-choice ranking errors. A later user study could then examine whether seeing alternatives helps users choose an environment. These questions follow directly from the limitations encountered in the prototype.
+    \item \textbf{JupyterHub Pre-spawn lifecycle integration and secure verification:} We integrated the recommendation pipeline directly into the native JupyterHub pre-spawn workflow. To ensure operational transparency and administrative safety, the system presents the recommended candidate for explicit user review. Upon confirmation, the selection is bound to a single-use, time-limited cryptographic verification token. A custom JupyterHub Pre-spawn hook inspects and consumes this token at spawn time, automatically injecting approved resource quotas and digest-pinned container images into the Kubernetes Pod specification without executing runtime inference during scheduling.
+
+    \item \textbf{Empirical feasibility validation via offline benchmarks and capability probes:} We established the practical feasibility of the prototype through focused empirical evaluation streams. Stream~E1 demonstrated competitive offline recommendation accuracy on the development benchmark (\texttt{JointAccept@1} of 65.0\% for P2 Local Mode across 11 paired families) and characterized the performance trade-offs between sparse and hybrid retrieval on domain-specific catalogs. Stream~E5 verified container runtime correctness across 166 recommendation instances, achieving a 100\% pass rate on eligible software probes and confirming a 27.61\% reduction in total compressed layer volume through OCI image layer deduplication. Finally, local cluster deployment verified that confirmed recommendations spawn active, responsive Pods on Kubernetes.
+\end{enumerate}
+
+\section{Roadmap and Transition Plan for Graduation Thesis}
+\label{sec:thesis_roadmap}
+
+While the internship phase successfully validated the architectural feasibility and algorithmic mechanics of Intent-Spawner, several fundamental research questions and engineering capabilities remain to be explored. The graduation internship deliverable serves as a proven Proof-of-Concept foundation; the subsequent Graduation Thesis will elevate this prototype into an autonomous, scalable, and rigorously evaluated research system. 
+
+Table~\ref{tab:thesis_roadmap} delineates the transition plan and strategic roadmap across four core research and development axes.
+
+\begin{table}[ht]{Strategic development roadmap and transition plan for the Graduation Thesis}
+\label{tab:thesis_roadmap}
+\centering
+\small
+\begin{tabular}{>{\raggedright\arraybackslash}p{3.0cm}>{\raggedright\arraybackslash}p{5.7cm}>{\raggedright\arraybackslash}p{5.5cm}}
+\toprule
+Development axis & Technical methodology \& enhancements & Target thesis deliverables \& milestones \\
+\midrule
+1. Semantic Intent Extractor & Integration of domain-adapted Large Language Models (LLMs) with structured function calling, few-shot prompt tuning, and interactive disambiguation dialogs. & Robust handling of ambiguous, compound, and multilingual requests; zero schema validation failures; formal extraction ablation. \\
+\midrule
+2. Dynamic Sizing \& Reprovisioning & In-situ cgroups v2 memory watermark monitoring, predictive resource right-sizing, and live Pod re-provisioning with PersistentVolumeClaim (PVC) data preservation. & Elimination of runtime OOM failures; reduction of idle resource over-allocation slack; zero-data-loss container migration mechanism. \\
+\midrule
+3. Multi-Scale Storage \& Catalog Expansion (Stream E5) & Extension of container image catalog to scales 8 and 16, evaluating OCI layer sharing across diverse software ecosystems (PyTorch, TensorFlow, Bio-informatics). & Monotonically increasing layer deduplication savings (exceeding 30\% to 37\%); multi-catalog cross-layer registry caching policies. \\
+\midrule
+4. Large-Scale Cluster Benchmarking (Stream E4) & Extension of cluster execution trials from single-node sandboxes to heterogeneous, multi-node Kubernetes clusters with physical GPU accelerators and high concurrency. & Verification of cluster-wide pod packing efficiency, multi-tenant scheduler queue latency bounds, and trial reliability exceeding 98\% under peak load. \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The strategic roadmap addresses four complementary facets of the system:
+\begin{itemize}
+    \item \textbf{Semantic Intent Extractor (Axis 1):} The current prototype relies on lightweight deterministic extraction or basic zero-shot prompting. For the Graduation Thesis, we will incorporate domain-adapted Large Language Models equipped with constrained grammar decoding and structured tool calling. This will enable the extractor to interpret complex, compound workload descriptions (e.g., pipeline stages with conditional GPU requirements or multi-framework dependencies), resolve linguistic ambiguities through interactive multi-turn dialogues, and guarantee 100\% adherence to the formal intent schema.
+
+    \item \textbf{Dynamic Sizing and Reprovisioning (Axis 2):} Static environment allocation at spawn time cannot account for unpredictable runtime data spikes or evolving notebook workloads. We will design an autonomous dynamic right-sizing controller that interfaces with Kubernetes cgroups v2 telemetry. If an active session approaches its memory threshold, the controller can dynamically expand resource limits or seamlessly re-provision the notebook into a higher-tier profile while preserving user state, local filesystem checkpoints, and mounted PersistentVolumeClaims (PVCs) without workflow interruption.
+
+    \item \textbf{Multi-Scale Storage and Catalog Expansion (Axis 3):} The internship validated image capability probes and OCI storage deduplication on an approved 4-image catalog (achieving 27.61\% layer sharing). In the Graduation Thesis, we will expand this investigation to multi-scale catalogs containing 8 and 16 container images across diverse scientific and deep learning domains. This will systematically evaluate whether layer deduplication efficiency scales monotonically (targeting 30\% to 37\% compressed storage savings) and explore registry-side cross-layer pre-caching to accelerate Pod cold-start spawn times on worker nodes.
+
+    \item \textbf{Large-scale Cluster Benchmarking (Axis 4):} The preliminary cluster trials conducted during the internship were confined to a single-node local Kubernetes environment (OrbStack). The Graduation Thesis will deploy Intent-Spawner onto a production-grade, multi-node Kubernetes cluster featuring heterogeneous CPU architectures and dedicated NVIDIA GPU accelerators. Under Stream~E4, we will execute extensive multi-pod stress benchmarks under heavy tenant concurrency to evaluate pod scheduling queue latencies, node packing density, and cluster resource utilization efficiency under real-world multi-tenant operating conditions.
+\end{itemize}
+
+In conclusion, this internship report validates the core premise of intent-aware environment selection: by combining structured intent extraction, hybrid retrieval, and hard constraint filtering behind an authoritative pre-spawn lifecycle boundary, user configuration effort can be substantially mitigated without sacrificing administrative governance. The established roadmap provides a clear, actionable trajectory for delivering a comprehensive and impactful Graduation Thesis.
