@@ -32,7 +32,7 @@ The table below delineates the deliverables completed for the **Graduation Inter
 | **Safety & Policy** | **Deterministic Hard Constraints:** Pre-spawn filtering based on CPU, RAM, GPU availability, dataset volume, and forbidden libraries. | Dynamic policy admission, organizational multi-tenant quota negotiation, and security auditing of user-supplied code context. |
 | **JupyterHub Integration** | Custom Spawner profile form with workload intent input, asynchronous recommendation preview, explanation display, and manual override. | Continuous policy-bounded dynamic resource sizing (`helm/dynamic-values.yaml`) and storage-preserving live session reprovisioning (`/hub/reprovision`). |
 | **Deployment Target** | Single-node / local Kubernetes cluster (OrbStack, Minikube, Docker Desktop, k3d) via Helm chart. | Production-grade multi-node Kubernetes cluster with heterogeneous node pools (GPU/CPU nodes) and autoscaling. |
-| **Evaluation Suite** | **Focused Offline & Local Evaluation:**<br>• **E1 (Offline Quality):** Benchmark of P1 vs. P2 Local on development dataset.<br>• **E5 (Image Storage & Probes):** Catalog layer deduplication analysis and functional container probes.<br>• **Core Unit Tests:** Recommender and constraint test suites (`make test`). | **Full Protocol-v5 Empirical Suite:**<br>• **E1:** Full offline quality with local & LLM extractors.<br>• **E2:** Natural language perturbation robustness.<br>• **E3:** Human usability study (SUS, completion time, N≥12).<br>• **E4:** Multi-pod live cluster resource envelope & efficiency.<br>• **Cross-experiment Claim Synthesis.** |
+| **Evaluation Suite** | **Focused Offline & Local Evaluation:**<br>• **E1/E2 (Development Evaluation):** The development corpus has 18 workload families and 83 prompt variants. E1 paired estimates use 11 families with effective outcomes.<br>• **E4 (Local Integration):** 800 Pod trials on one OrbStack node.<br>• **E5 (Image Storage & Probes):** Functional checks on 166 recommendations and layer accounting for four approved images.<br>• **Core Unit Tests:** Recommender and constraint test suites (`make test`). | **Extended Thesis Evaluation:** Held-out recommendation quality and robustness, larger image catalogs, and cluster capacity modeling. A controlled usability study and multi-node deployment remain future work. |
 
 ---
 
@@ -41,7 +41,7 @@ The table below delineates the deliverables completed for the **Graduation Inter
 The Graduation Internship phase successfully delivers:
 
 1. **Recommender Core Engine (`recommender/`):**
-   - Local regex-based intent extractor (`recommender/intent_extractor.py`).
+   - Local regex-based intent extractor (`recommender/local_structured_intent.py`).
    - BM25 sparse retriever (`recommender/hybrid_retrieval.py`).
    - FastEmbed dense vector retriever with pre-indexed catalog embeddings.
    - Reciprocal Rank Fusion (RRF) rank aggregation.
@@ -61,8 +61,10 @@ The Graduation Internship phase successfully delivers:
 
 ## 4. Transitioning to the Graduation Thesis
 
-The components developed during the internship provide the empirical and architectural foundation for the Graduation Thesis. The subsequent thesis work will expand into:
-- Conducting the formal human user study (Experiment E3) comparing manual baseline (B0) against intent-driven selection (P2).
-- Validating physical cluster efficiency and node packing on a multi-node Kubernetes testbed (Experiment E4).
-- Analyzing natural language robustness against adversarial perturbations and typo noise (Experiment E2).
-- Finalizing the full academic dissertation and peer review publications.
+The internship evidence establishes the PoC milestone on development data and a local testbed.
+
+The expanded evaluation is documented in the graduation thesis on `main`.
+The confirmatory E3 B0-versus-P2 study remains `NOT_EXECUTED`. The repository
+archives an incomplete development pilot and a synthetic smoke test outside
+the internship report’s findings. See the [results index](../results_v5/README.md)
+for their recorded status.

@@ -15,7 +15,7 @@ The prototype establishes a progression of recommendation mechanisms, categorizi
 
 | System | Key Components | Implementation & Role |
 | :--- | :--- | :--- |
-| **B0 Baseline** | Manual selection | Default JupyterHub static hardware tiers (Small / Medium / Large). Baseline comparator for configuration friction. |
+| **B0 Baseline** | Manual selection | Default JupyterHub static hardware tiers (Small / Medium / Large). Manual reference configuration. |
 | **P1 Heuristic** | Keyword rules & multipliers | Deterministic rule-based profile recommender. Fast, zero-dependency baseline comparator for offline benchmarks. |
 | **P2 Local** | **Regex Extractor + BM25 & FastEmbed Hybrid Retrieval + Hard Constraints** | **Core Proposed Method (Main Internship Deliverable)**: Self-contained offline hybrid retrieval (sparse BM25 + dense vector search via RRF) with strict deterministic hardware and policy constraints. Zero external API cost, ~1ms latency. |
 
@@ -29,7 +29,7 @@ The prototype establishes a progression of recommendation mechanisms, categorizi
 
 ## Internship Prototype Verification
 
-Dành cho giảng viên và người chấm thẩm định nhanh sản phẩm Thực tập tốt nghiệp (nhánh `adapt_thesis_to_internship`):
+Dành cho giảng viên và người chấm thẩm định nhanh sản phẩm Thực tập tốt nghiệp (nhánh `internship`):
 
 ```bash
 # 1. Chạy unit test cốt lõi của P2 (Backend integration, Structured intent, Constraint evaluator, Hybrid retrieval)
@@ -38,7 +38,8 @@ make internship-test
 
 # 2. Chạy nhanh đánh giá offline Stream E1 (P1 Heuristic vs. P2 Local) và kiểm tra schema kết quả
 make internship-eval
-# hoặc: bash scripts/eval-internship.sh
+# Chạy vào thư mục mới để giữ nguyên bộ kết quả đã lưu:
+# RESULT_DIR="$(mktemp -d)/run-e1-local" bash scripts/eval-internship.sh
 
 # 3. Tự động biên dịch tài liệu báo cáo ra file docs/latex/main.pdf bằng lualatex và bibtex
 make internship-build-doc
@@ -51,7 +52,7 @@ make internship-verify
 
 ### Chi tiết các Make Targets kiểm thử:
 - **`make internship-test`**: Thực thi 96 unit test cốt lõi bao phủ trọn vẹn thành phần đề xuất P2: tích hợp backend P2, trích xuất intent có cấu trúc (`StructuredIntentExtractor`), bộ đánh giá ràng buộc cứng/mềm (`ConstraintEvaluator`), và bộ máy truy hồi kết hợp BM25 + Dense semantic vector retrieval (`HybridRetriever`).
-- **`make internship-eval`**: Chạy đánh giá offline E1 trên tập development split (83 test cases tiếng Anh & tiếng Việt, 166 lượt chạy), so sánh độ chính xác giữa P1 Heuristic và P2 Local, sau đó tự động xác thực fail-closed schema và tính toàn vẹn của artifacts tại `results_v5/protocol-v5.0.0/E1/run-e1-local`. Target này không chạy các benchmark nặng 800 trials của E4 nên hoàn tất chỉ trong ~10 giây.
+- **`make internship-eval`**: Chạy đánh giá offline E1 trên tập development split (83 biến thể tiếng Anh và tiếng Việt thuộc 18 họ workload, 166 lượt đánh giá qua hai hệ thống), so sánh độ chính xác giữa P1 Heuristic và P2 Local, sau đó tự động xác thực fail-closed schema và tính toàn vẹn của artifacts tại `results_v5/protocol-v5.0.0/E1/run-e1-local`. Các phép đo E4 trên Kubernetes có quy trình chạy riêng.
 - **`make internship-build-doc`**: Tự động thực thi pipeline biên dịch tài liệu LaTeX (`lualatex` $\rightarrow$ `bibtex` $\rightarrow$ `lualatex` $\times 2$), dọn dẹp các tệp phụ trợ tạm thời để tránh xung đột counter, và xuất ra file báo cáo chính thức `docs/latex/main.pdf` hoàn chỉnh mục lục, danh mục bảng biểu và tài liệu tham khảo.
 
 ## Quickstart
@@ -140,6 +141,7 @@ BACKEND_VALUES=helm/recommender-p2-values.yaml bash scripts/install-dynamic.sh
 - [**Getting Started Guide**](docs/GETTING_STARTED.md): Step-by-step local setup, offline evaluation, and demo deployment.
 - [**System Architecture**](docs/ARCHITECTURE.md): End-to-end design, P2 hybrid retrieval pipeline, constraint evaluation, and preview state machine.
 - [**Experiment Reproduction Guide**](docs/PROTOCOL_V5_EXPERIMENT_GUIDE.md): Protocol-v5 experiment specifications and runbooks.
-- [**Evaluation Results & Evidence**](results_v5/README.md): Tracked experimental evidence for E1 (Quality), E2 (Robustness), E3 (User Study), E4 (Resources), E5 (Images), and Cross-Experiment Synthesis.
+- [**Evaluation Results & Evidence**](results_v5/README.md) indexes development evaluation (E1/E2), local Pod trials (E4), and four-image storage and probes (E5).
+- [**Graduation Internship Report**](docs/latex/main.pdf) documents the PoC and the evidence reported at this milestone. The confirmatory E3 study remains future work.
 - [**Demo Walkthrough Script**](docs/DEMO_SCRIPT.md): Step-by-step presentation script for live interactive demonstrations.
 - [**Artifact & Documentation Index**](docs/ARTIFACT_MANIFEST.md): Comprehensive inventory of all technical documents and research artifacts.

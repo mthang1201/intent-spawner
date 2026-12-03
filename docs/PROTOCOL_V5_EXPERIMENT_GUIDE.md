@@ -2,7 +2,7 @@
 
 Tài liệu này hướng dẫn quy trình thực thi thực nghiệm tinh gọn cho đề tài **Intent- and Context-Aware Profile Recommendation for JupyterHub (Intent-Spawner)**.
 
-Toàn bộ các rào cản hành chính giả định (yêu cầu chữ ký reviewer, quy trình đóng băng bất biến SHA-256, kiểm định cô lập split nhân tạo, và ma trận giả thuyết phức tạp) đã được tháo ngòi để phục vụ trực tiếp cho mục tiêu kỹ thuật thực tế của Đồ án Tốt nghiệp (ĐATN).
+Ở nhánh `internship`, [báo cáo thực tập](latex/main.pdf) sử dụng kết quả E1/E2 trên tập phát triển, các lượt chạy Pod trên một nút OrbStack (E4), kiểm thử phần mềm trong container và phân tích lớp của bốn image (E5).
 
 ---
 
@@ -11,12 +11,12 @@ Toàn bộ các rào cản hành chính giả định (yêu cầu chữ ký revi
 | Tác vụ | Lệnh thực thi nhanh | Kết quả đầu ra |
 | :--- | :--- | :--- |
 | **Menu thực nghiệm tương tác (E1-E5)** | `make experiments` hoặc `python scripts/run_experiments.py` | Hộp thoại chọn E1..E5, chọn chế độ `local`/`llm`, tự hỏi API key nếu thiếu |
-| **Kiểm thử logic lõi** | `make test` | 80/80 unit tests pass (0.6s) |
+| **Kiểm thử logic lõi** | `make test` | Chạy bộ kiểm thử logic recommender |
 | **E1 Chế độ Local (0-cost, regex)** | `make eval-offline-local` | Lưu tại `results_v5/.../E1/run-e1-local` |
 | **E1 Chế độ LLM (Semantic extractor)** | `make eval-offline-llm` | Tự hỏi API key; lưu tại `results_v5/.../E1/run-e1-llm-<model-slug>` |
 | **Chạy với Dataset tùy chọn** | `make eval-dataset DATASET=path/to/dataset.yaml` | Kết quả đánh giá trên tập benchmark chỉ định |
-| **Tổng quan độ bền ngôn ngữ (E2)** | `make eval-robustness` | Báo cáo phân tích 68 biến thể và độ bền tiếng Việt |
-| **Smoke test khảo sát người dùng (E3)** | `make v5-user-study-smoke` | Kiểm thử luồng phân bổ kịch bản ngẫu nhiên cho người dùng |
+| **Tổng quan độ bền ngôn ngữ (E2)** | `make eval-robustness` | Tóm tắt các biến thể ngôn ngữ trong tập phát triển |
+| **Smoke test khảo sát người dùng (E3)** | `make v5-user-study-smoke` | Kiểm thử harness bằng dữ liệu tổng hợp |
 | **Kiểm tra trạng thái cluster Kubernetes (E4)** | `make v5-e4-preflight` | Xác nhận cụm K8s sẵn sàng (OrbStack/Kind/K3s/Minikube) |
 | **Đo lường lưu trữ Image E5 (Storage)** | `PYTHONPATH=. .venv/bin/python -m evaluation_v5.image_storage --experiment storage --mode docker --stage development` | Báo cáo chia sẻ layer và dung lượng tiết kiệm |
 | **Kiểm thử chức năng Image E5 (Functional)** | `PYTHONPATH=. .venv/bin/python -m evaluation_v5.image_storage --experiment functional --recommendation-run results_v5/protocol-v5.0.0/E1/run-e1-local --mode docker --pull-policy missing` | Kết quả khởi chạy container và probe kiểm thử thư viện |
@@ -68,30 +68,18 @@ make eval-offline-llm
 
 ---
 
-### 3. Thực Nghiệm E3 — Khảo Sát Trải Nghiệm Người Dùng (Human Usability Study: B0 vs P2)
-Đánh giá tính hữu ích và tốc độ ra quyết định của người dùng thực tế khi chọn môi trường trên giao diện JupyterHub:
-* **B0 (Manual Selection):** Người dùng tự chọn Profile và Image bằng tay qua dropdown mặc định.
-* **P2 (Intent-Spawner):** Người dùng mô tả bài toán bằng ngôn ngữ tự nhiên, hệ thống tự động nhận diện và đề xuất cấu hình phù hợp.
+### 3. E3 — Quy trình khảo sát trải nghiệm người dùng
 
-* **Chỉ số đo lường:**
-  * **Selection Correctness:** Tỉ lệ chọn đúng môi trường tối ưu đáp ứng yêu cầu bài toán.
-  * **Decision Time:** Thời gian từ lúc nhận đề bài đến khi xác nhận khởi tạo môi trường (giây).
-  * **Interaction Burden:** Số lần chỉnh sửa, số thao tác click chuột và tỉ lệ hoàn thành nhiệm vụ.
-* **Quy trình kiểm thử & Thực thi (Tích hợp trong `make experiments`):**
-  Chạy `make experiments`, chọn `3. [E3] Human Usability Study`, menu sẽ hỗ trợ 4 chế độ:
-  1. **`smoke` (Kiểm thử mô phỏng):** Xác nhận tính toàn vẹn của harness và luồng phân bổ đối ngẫu.
-  2. **`generate-plan` (Tạo lịch phân bổ người dùng):** Tự động sinh danh sách phân bổ người dùng với số lượng $N$ tùy chọn (6, 12, hoặc 36).
-  3. **`trial-session` (Chạy phiên thử nghiệm người dùng thật):** Người dùng ngồi làm bài trực tiếp trên terminal với 8 tasks (2 warm-up, 6 đo lường), trải nghiệm cả B0 và P2, đo thời gian ra quyết định chính xác tới miligiây, và trả lời bảng hỏi độ hài lòng (SEQ, SUS 10 câu, Final preference).
-  4. **`finalize` (Đóng băng & Phân tích thống kê):** Tự động chạy mô hình thống kê GEE, tính điểm SUS, vẽ biểu đồ và xuất báo cáo `results_v5/protocol-v5.0.0/E3/run-e3-observed/`.
+Khảo sát xác nhận có trạng thái `NOT_EXECUTED`. Kho lưu một pilot phát triển
+với một người tham gia ở trạng thái `INCOMPLETE`. Xem
+[giao thức E3](evaluation/PROTOCOL_V5_USER_STUDY.md) để biết thiết kế khảo sát
+B0 và P2.
 
-* **Lệnh chạy thủ công qua CLI:**
-  ```bash
-  # Tạo lịch phân bổ 12 người tham gia:
-  python -m evaluation_v5.user_study.runner generate-assignments benchmarks_v5/user-study-draft-v1.yaml --output-dir benchmarks_v5/protocol-v5-e3-assignment-target-12 --study-id e3-user-study --participant-count 12 --consent-version consent-v1 --seed 20260827
+```bash
+make v5-user-study-smoke
+```
 
-  # Đóng băng kết quả sau khi thu thập staging:
-  PROTOCOL_V5_ALLOW_DIRTY=1 python -m evaluation_v5.user_study.runner finalize --run-id run-e3-observed --task-set benchmarks_v5/user-study-draft-v1.yaml --assignments benchmarks_v5/protocol-v5-e3-assignment-target-12/assignment-manifest.json --events results_v5/protocol-v5.0.0/E3/staging/events.jsonl --sessions results_v5/protocol-v5.0.0/E3/staging/sessions.jsonl --exclusions results_v5/protocol-v5.0.0/E3/staging/exclusions.jsonl --questionnaires results_v5/protocol-v5.0.0/E3/staging/questionnaires.jsonl --execution-status OBSERVED
-  ```
+Lệnh này kiểm thử harness bằng dữ liệu tổng hợp.
 
 ---
 
@@ -178,17 +166,15 @@ make eval-offline-llm
 
 ---
 
-## 📌 Lưu Ý Về Phạm Vi Các Thí Nghiệm (E1 – E5)
+## Phạm vi kết quả thực tập
 
-* **E1 (Chất lượng gợi ý) & E2 (Độ bền ngôn ngữ):** Đóng vai trò là các thực nghiệm cốt lõi kiểm chứng thuật toán P2, được thực thi và trích xuất số liệu tự động qua `make eval-offline`.
-* **E4 (Đo lường tài nguyên thực tế trên K8s):** Đóng vai trò kiểm chứng hạ tầng thực tế trên cụm Kubernetes (OrbStack/Kind), đo đạc việc cấp phát phần cứng tránh OOM.
-* **E3 (Khảo sát người dùng UI) & E5 (Image storage footprint):** Đóng vai trò mở rộng khảo sát trải nghiệm thực tế và tối ưu hóa hạ tầng lưu trữ.
-
----
+- **E1/E2** dùng tập phát triển gồm 18 họ workload và 83 biến thể. Ước lượng ghép cặp của E1 dùng 11 họ có đủ kết quả.
+- **E4** gồm 800 lượt chạy Pod trên một nút OrbStack.
+- **E5** kiểm tra chức năng trên 166 lượt đề xuất và tính dung lượng lớp nén cho bốn image đã duyệt.
 
 ## 📁 Cấu Trúc Thư Mục Kết Quả
 
 * `results_v5/protocol-v5.0.0/E1/`: Chứa file `SUMMARY.md` (bảng số liệu hoàn chỉnh cho luận văn), `summary_metrics.json` (dữ liệu máy đọc), và thư mục `raw/` (chứa toàn bộ log từng trường hợp thử nghiệm).
-* `results_v5/protocol-v5.0.0/E3/`: Chứa nhật ký sự kiện tương tác của người tham gia khảo sát (decision time, selection correctness).
+* `results_v5/protocol-v5.0.0/E3/`: Lưu gói kiểm thử tổng hợp và pilot phát triển chưa hoàn tất.
 * `results_v5/protocol-v5.0.0/E4/`: Chứa báo cáo tài nguyên, cgroup metrics đo đạc được từ các pod thực tế trên Kubernetes.
 * `results_v5/protocol-v5.0.0/E5/`: Chứa số liệu kích thước layer và kết quả kiểm thử chức năng môi trường container.

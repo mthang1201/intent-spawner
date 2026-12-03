@@ -22,13 +22,12 @@ identities of the repository snapshots they describe.
 
 ## Protocol-v5 Evidence and Contracts
 
-The freeze/final-audit system and the manual human-review approval gate that
-previously sat on top of the Protocol-v5 evaluation harness have been removed.
-Each experiment (E1-E5) executes via the streamlined runner (`scripts/run_experiments.py`
-or `make experiments`) and writes its run manifest under `results_v5/protocol-v5.0.0/`.
-Observed experimental evidence has been collected, validated, and partitioned by extractor
-mode (`run-*-local` vs `run-*-llm-*`) across all five experiment streams (E1–E5) and
-cross-experiment thesis claims synthesis (`research-analysis/`).
+The internship report covers development recommendation quality and robustness
+(E1/E2), local Pod trials (E4), and functional probes and four-image layer
+accounting (E5). The archive also includes an E3 synthetic smoke check and an
+incomplete development pilot, outside the internship report’s findings. The
+confirmatory study remains `NOT_EXECUTED`. See the
+[results index](../results_v5/README.md) for run locations.
 
 | Document or artifact | Purpose and evidence boundary |
 | --- | --- |

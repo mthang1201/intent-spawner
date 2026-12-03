@@ -2,7 +2,7 @@
 
 This guide provides step-by-step instructions for running, testing, evaluating, and deploying the **Intent-Spawner Proof-of-Concept Prototype**.
 
-> **Scope Notice:** This project represents the **Graduation Internship (~50% scope milestone)**. The core deliverable centers on local offline hybrid recommendation (P2 Local), unit testing, and offline evaluation (E1, E5). Extended features such as external LLM extractors (P2 LLM), dynamic resource rightsizing, multi-node live scheduling (E4), and human user studies (E3) are preserved as previews for the future **Graduation Thesis roadmap**.
+> **Scope Notice:** This project represents the **Graduation Internship (~50% scope milestone)**. The core deliverable centers on local hybrid recommendation (P2 Local) and unit testing. The report draws on development evaluation (E1/E2), single-node Pod trials (E4), and four-image accounting and probes (E5). The confirmatory usability study (E3) remains future work.
 >
 > For full demarcation details, see [**Graduation Internship Scope & Demarcation**](INTERNSHIP_SCOPE.md).
 
@@ -19,9 +19,9 @@ This guide provides step-by-step instructions for running, testing, evaluating, 
 | **Internship Core** | Inspect standalone recommender via CLI | [CLI Recommender Check](#a1-inspect-the-standalone-recommender) | None (Local machine) |
 | **Internship Core** | Deploy JupyterHub with P1 or P2 Local | [Interactive Demo (B0, P1, P2 Local)](#path-b-interactive-jupyterhub-demo-internship-core) | Local disposable cluster |
 | *Thesis Preview* | Evaluate LLM extractor mode (E1 LLM) | [E1 with LLM Extractor](#e1-llm-mode-thesis-preview) | OpenAI / Gemini API key |
-| *Thesis Preview* | Natural language robustness analysis (E2) | [Robustness Analysis: E2](#e2-natural-language-robustness-analysis) | None (Local machine) |
-| *Thesis Preview* | Human usability evaluation (E3) | [Human Usability: E3](#e3-human-usability-study-thesis-preview) | Human participants |
-| *Thesis Preview* | Live cluster resource envelope & efficiency (E4) | [Cluster Scheduling: E4](#e4-live-cluster-resource-scheduling-thesis-preview) | Disposable Kubernetes cluster |
+| *Development Evaluation* | Natural language robustness analysis (E2) | [Robustness Analysis: E2](#e2-natural-language-robustness-analysis) | None (Local machine) |
+| *Future Work* | Synthetic usability harness check (E3) | [Human Usability: E3](#e3-human-usability-study-future-work) | None (local machine) |
+| *Local Integration* | Single-node resource measurement (E4) | [Cluster Resources: E4](#e4-local-kubernetes-resource-verification) | Disposable Kubernetes cluster for physical trials |
 | *Thesis Preview* | Storage-preserving notebook reprovisioning | [Notebook Reprovisioning](#path-b3-storage-preserving-notebook-re-provisioning-thesis-preview) | Disposable demo cluster |
 | *Thesis Preview* | Continuous dynamic CPU/RAM sizing | [Dynamic Resource Sizing](#path-b4-policy-bounded-dynamic-resource-sizing-thesis-preview) | Disposable demo cluster |
 
@@ -57,7 +57,7 @@ The core internship verification is entirely executable offline without external
 
 ### Protocol-v5 Experiments: Internship Focus
 
-The primary empirical evaluations for the internship are **E1 (Recommendation Quality)** and **E5 (Image Storage & Functional Probes)**:
+Use E1 and E5 to reproduce the core recommendation and image checks. The internship report also summarizes E2 development robustness and E4 Pod trials on one OrbStack node.
 
 #### E1 Local Mode: Offline Recommendation Quality Benchmark
 Runs the deterministic local regex extractor against the hybrid retrieval pipeline (P2 Local) and compares it against the rule-based baseline (P1):
@@ -185,16 +185,18 @@ Measures recommender resilience against adversarial perturbations, typos, and ph
 make eval-robustness
 ```
 
-### E3: Human Usability Study (Thesis Preview)
-Measures user completion time, cognitive friction, and System Usability Scale (SUS) scores comparing B0 against P2:
+### E3: Human Usability Study (Future Work)
+
+The confirmatory study has status `NOT_EXECUTED`. The archived development pilot with one participant is incomplete. The command below tests the harness with synthetic inputs.
 
 ```bash
 # Automated smoke verification of study protocol:
 make v5-user-study-smoke
 ```
 
-### E4: Live Cluster Resource Scheduling (Thesis Preview)
-Measures actual multi-pod Kubernetes resource envelopes, scheduling latencies, and allocation efficiency under 20 synthetic workload families:
+### E4: Local Kubernetes Resource Verification
+
+The report summarizes 800 physical Pod trials across 20 workload families and four allocation policies on one OrbStack node. The command below checks the dry-run path.
 
 ```bash
 # Dry-run resource envelope simulation:
