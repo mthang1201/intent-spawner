@@ -1,0 +1,534 @@
+% Adapted from Prime Algorithms (Nadya / Joel Barnett), Overleaf.
+% https://www.overleaf.com/articles/prime-algorithms/kyqrwmvnrwfx
+% Original Madrid theme; default 4:3 ratio and color theme retained.
+\documentclass{beamer}
+\mode<presentation>{\usetheme{Madrid}}
+\usepackage[T5,T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{graphicx,booktabs,tabularx,array}
+\usepackage{pgfpages}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,calc}
+\setbeamertemplate{navigation symbols}{}
+\usepackage{appendixnumberbeamer}
+\ifdefined\withnotes
+  \setbeameroption{show notes on second screen=right}
+\else
+  \setbeameroption{hide notes}
+\fi
+\newcommand{\vn}[1]{{\fontencoding{T5}\selectfont #1}}
+\newcommand{\source}[1]{\par\vskip 0pt plus 1filll\begingroup\fontsize{8}{9.6}\selectfont\color{black!70}#1\par\endgroup}
+\newcommand{\fig}[2][.98\linewidth]{\par\noindent\makebox[\linewidth][c]{\includegraphics[width=#1,height=.56\textheight,keepaspectratio]{figures/#2.pdf}}\par}
+\newcommand{\widefig}[2][.98\linewidth]{\par\noindent\makebox[\linewidth][c]{\includegraphics[width=#1,height=.73\textheight,keepaspectratio]{figures/#2.pdf}}\par}
+\newcommand{\tightfig}[1]{\par\noindent\makebox[\linewidth][c]{\includegraphics[width=.98\linewidth,height=.44\textheight,keepaspectratio]{figures/#1.pdf}}\par}
+% Native TikZ reconstruction of the two diagrams in flow.pptx.
+% Both flows use the same geometry so the decision point is directly comparable.
+\newcommand{\launchflow}[3]{%
+\par\noindent\makebox[\linewidth][c]{%
+\usebeamercolor{structure}%
+\begin{tikzpicture}[
+  flowbox/.style={draw=structure.fg!65,fill=structure.fg!4,
+    rounded corners=1.5pt,align=center,text width=2.40cm,
+    minimum height=1.36cm,inner sep=3pt,font=\footnotesize},
+  decision/.style={flowbox,draw=structure.fg,fill=structure.fg!13,very thick},
+  config/.style={flowbox,draw=black!50,fill=black!3,text width=4.0cm,
+    minimum height=.90cm,font=\footnotesize},
+  flowarrow/.style={-{Latex[length=2mm]},draw=structure.fg!90,semithick},
+  configarrow/.style={-{Latex[length=1.7mm]},draw=black!55,dashed,semithick}]
+  \node[flowbox] (user) at (0,0) {\textbf{User / browser}\\[-1pt]{\scriptsize opens Hub}};
+  \node[flowbox] (hub) at (2.83,0) {\textbf{JupyterHub}\\[-1pt]{\scriptsize auth + spawn}};
+  \node[decision] (choice) at (5.66,0) {\textbf{#1}\\[-1pt]{\scriptsize #2}};
+  \node[flowbox] (spawner) at (8.49,0) {\textbf{KubeSpawner}\\[-1pt]{\scriptsize requests / limits}};
+  \node[flowbox] (api) at (8.49,-2.10) {\textbf{Kubernetes API}\\[-1pt]{\scriptsize Pod spec}};
+  \node[flowbox] (scheduler) at (5.66,-2.10) {\textbf{Scheduler}\\[-1pt]{\scriptsize fits requests}};
+  \node[flowbox] (pod) at (2.83,-2.10) {\textbf{Notebook Pod}\\[-1pt]{\scriptsize running server}};
+  \node[config] (admin) at (5.66,1.66) {\textbf{Admin configuration}\\[-1pt]{\scriptsize \texttt{profile\_list} + limits}};
+  \draw[flowarrow] (user) -- (hub);
+  \draw[flowarrow] (hub) -- (choice);
+  \draw[flowarrow] (choice) -- (spawner);
+  \draw[flowarrow] (spawner) -- (api);
+  \draw[flowarrow] (api) -- (scheduler);
+  \draw[flowarrow] (scheduler) -- (pod);
+  \draw[configarrow] (admin.south) -- (choice.north);
+  \draw[configarrow] (admin.east) -| (spawner.north);
+  \node[font=\scriptsize,align=center,text=structure.fg,anchor=north] at ([yshift=-2pt]choice.south) {#3};
+\end{tikzpicture}
+}\par}
+
+\title[Intent Spawner]{Design and Evaluation of a Context-Aware Resource Profile Selection Extension for JupyterHub on Kubernetes}
+\author[Bui Minh Thang]{Presenter: Bui Minh Thang\\Supervisor: Dr. Hoang Xuan Tung}
+\institute[UET, VNU]{Vietnam National University, Hanoi\\University of Engineering and Technology\\Graduation Thesis}
+\date[2026]{December 2026}
+\titlegraphic{\includegraphics[height=1.35cm]{figures/uet-logo.png}}
+\begin{document}
+\begin{frame}\titlepage
+\note{\vn{Kính chào hội đồng. Em là Bùi Minh Thắng, dưới sự hướng dẫn của TS. Hoàng Xuân Tùng. Em trình bày thiết kế và đánh giá phần mở rộng gợi ý cấu hình tài nguyên theo ngữ cảnh cho JupyterHub trên Kubernetes.}}
+\end{frame}
+\begin{frame}[t]{Overview}
+\vspace{.12cm}
+\tableofcontents
+\note{\vn{Bài trình bày gồm năm phần theo bố cục luận văn: giới thiệu, khảo sát nền tảng và nghiên cứu liên quan, phương pháp đề xuất, thực nghiệm, và kết luận.}}
+\end{frame}
+\section{Introduction}
+\begin{frame}[t]{Shared Computing Environments}
+\vspace{.12cm}
+\begin{itemize}
+\item Employees, students and researchers need environments to run code and train models.
+\item When personal computers are insufficient, institutions provide shared computing servers.
+\item Princeton survey (106 interviews, 2024): 26\% reported that insufficient computing power limited their research plans.
+\item Princeton's shared computing systems serve over 3,000 accounts across more than 50 departments, centers and partner organizations.
+\end{itemize}
+\source{\href{https://doi.org/10.1109/SC41406.2024.00076}{Giordani et al., SC24, 2024}; \href{https://researchcomputing.princeton.edu/}{Princeton Research Computing}}
+\note{\vn{Trong doanh nghiệp, nhân viên cần môi trường để chạy code, phân tích dữ liệu hoặc huấn luyện mô hình. Ở trường đại học, sinh viên, giảng viên và nhà nghiên cứu cũng có nhu cầu tương tự. Khi máy tính cá nhân không đủ năng lực, tổ chức có thể đầu tư hoặc thuê máy chủ để cung cấp tài nguyên dùng chung. Nghiên cứu công bố tại SC24 năm 2024 thực hiện 106 cuộc phỏng vấn ở Princeton, gồm 58 người được chọn ngẫu nhiên và 48 người thường xuyên sử dụng cụm tính toán. 26\% cho rằng thiếu năng lực tính toán khiến kế hoạch nghiên cứu lớn hơn khó thực hiện. Đây là kết quả khảo sát tại một trường, không phải tỷ lệ chung cho mọi tổ chức. Trang Research Computing của Princeton cũng công bố hơn 3.000 tài khoản thuộc hơn 50 đơn vị sử dụng các hệ thống HPC của trường, theo thông tin truy cập tháng 12 năm 2026. Vậy khi đã có hạ tầng, cần một lớp phần mềm để người dùng tiếp cận tài nguyên đó.}}
+\end{frame}
+\begin{frame}[t]{JupyterHub}
+\vspace{.12cm}
+\begin{itemize}
+\item Provides individual computing environments on shared infrastructure.
+\item Open-source and widely adopted in education and research.
+\item Texas Advanced Computing Center (2020): five JupyterHub systems serving nearly 1,600 unique users.
+\item 2i2c (2024): around 105 active hubs and 8,000 monthly active users.
+\end{itemize}
+\source{\href{https://jupyter.org/hub}{Project Jupyter}; \href{https://doi.org/10.1145/3311790.3396648}{Stubbs et al., ACM PEARC 2020}; \href{https://2i2c.org/blog/retrospective/}{2i2c Impact Report 2024}}
+\note{\vn{Sau khi có hạ tầng tính toán, tổ chức cần phần mềm để người dùng có thể truy cập và sử dụng hạ tầng đó. JupyterHub là nền tảng mã nguồn mở, cung cấp môi trường notebook riêng cho mỗi người dùng thông qua trình duyệt. Đây không chỉ là một giải pháp lý thuyết. Bài báo tại ACM PEARC năm 2020 ghi nhận Texas Advanced Computing Center vận hành năm hệ thống JupyterHub phục vụ gần 1.600 người dùng riêng biệt. Báo cáo 2i2c năm 2024 ghi nhận khoảng 105 hub hoạt động và 8.000 người dùng hoạt động hàng tháng vào cuối năm. Các số liệu chứng minh đã có triển khai thực tế với nhiều người dùng, không phải thị phần toàn cầu hay bằng chứng JupyterHub tốt nhất. Vậy có thể triển khai JupyterHub theo những cách nào?}}
+\end{frame}
+\begin{frame}[t]{JupyterHub Deployment Options}
+\vspace{.12cm}
+{\small\renewcommand{\arraystretch}{1.25}
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{.39\linewidth}>{\raggedright\arraybackslash}p{.30\linewidth}X@{}}
+\toprule
+Distribution & Infrastructure & Typical scale\\\midrule
+The Littlest JupyterHub & Single server & Up to $\sim$100 users\\
+Zero to JupyterHub (Z2JH) & Kubernetes cluster & Thousands of users\\\bottomrule
+\end{tabularx}}
+\par\vspace{.25cm}
+\begin{itemize}
+\item Distributes user environments across multiple servers.
+\item Supports scaling and resource allocation for individual users.
+\item UC Berkeley (2024): 15,000 users across more than 15 Z2JH hubs.
+\end{itemize}
+\source{\href{https://hub.jupyter.org/deploy/}{Project Jupyter deployment guide}; \href{https://cloud.google.com/blog/products/storage-data-transfer/uc-berkeley-migrates-to-filestore-for-jupyterhub/}{Google Cloud and UC Berkeley, 2024}}
+\note{\vn{Project Jupyter duy trì hai bản phân phối chính: The Littlest JupyterHub triển khai trên một máy chủ, phù hợp với nhóm khoảng 100 người dùng trở xuống theo hướng dẫn chính thức; Zero to JupyterHub sử dụng Kubernetes, phân bố notebook của người dùng trên nhiều máy chủ và hỗ trợ mở rộng theo nhu cầu. Mốc 100 không phải giới hạn cứng. Z2JH còn cho phép quản trị viên cấu hình request, limit và image của từng profile. Báo cáo tháng 7 năm 2024 của Google Cloud về DataHub tại UC Berkeley ghi nhận 15.000 người dùng trên hơn 15 hub Z2JH, không phải 15.000 người dùng đồng thời hay một hub đơn lẻ. Vì phạm vi luận văn là cấp phát tài nguyên trên một cụm máy chủ, em chọn Z2JH. Tuy nhiên, trong luồng mặc định có danh sách profile, người dùng vẫn phải tự quyết định profile trước khi chạy notebook. Đây là vấn đề của slide tiếp theo.}}
+\end{frame}
+\begin{frame}[t]{Manual Profile Selection}
+\vspace{.12cm}
+\begin{columns}[T,onlytextwidth]\begin{column}{.48\textwidth}\textbf{Insufficient resources}\begin{itemize}
+\item Memory limit too low
+\item Risk of out-of-memory (OOM) failure
+\end{itemize}
+\end{column}\begin{column}{.48\textwidth}\textbf{Excessive resources}\begin{itemize}
+\item Memory request too high
+\item Fewer notebooks can be scheduled
+\end{itemize}
+\end{column}\end{columns}\par\vspace{.30cm}\fig{resources}
+\source{\href{https://doi.org/10.1145/2541940.2541941}{Delimitrou and Kozyrakis, 2014}; \href{https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/}{Kubernetes docs}}
+\note{\vn{Trong cấu hình mặc định có danh sách profile do quản trị viên định nghĩa, người dùng tự chọn trước khi chạy. Request là tài nguyên được dùng để xét khả năng xếp lịch; limit là giới hạn khi chạy. Quasar và Borg cho thấy việc đặt tài nguyên không phù hợp ảnh hưởng hiệu quả cụm. Không được đồng nhất chọn profile nhỏ với chắc chắn OOM; điều đó phụ thuộc tải thực tế.}}
+\end{frame}
+\section{Background and Related Work}
+\begin{frame}[t]{Related Work}
+\vspace{.40cm}
+{\small
+\renewcommand{\arraystretch}{1.45}
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{.31\linewidth}>{\raggedright\arraybackslash}p{.37\linewidth}>{\raggedright\arraybackslash}X@{}}
+\toprule
+Solution & Approach & Limitation\\\midrule
+Amazon EC2 Instance Type Finder & Recommends EC2 instances from workload descriptions & Proprietary; AWS only\\
+Google Cloud Compute Advisor & Recommends Compute Engine configurations from workload descriptions & Proprietary; Google Cloud only\\
+\bottomrule
+\end{tabularx}}
+\vspace{.30cm}
+\begin{itemize}
+\item Limited to commercial cloud platforms
+\item No built-in workload-based recommendations in JupyterHub
+\end{itemize}
+\source{\href{https://aws.amazon.com/about-aws/whats-new/2024/06/amazon-ec2-instance-type-finder-capability-aws-console/}{AWS, 2024}; \href{https://docs.cloud.google.com/compute/docs/design-with-gemini}{Google Cloud Compute Advisor}; \href{https://jupyterhub-kubespawner.readthedocs.io/en/latest/spawner.html}{KubeSpawner docs}}
+\note{\vn{Amazon và Google đã cung cấp chức năng đề xuất cấu hình tính toán từ mô tả công việc. Tuy nhiên, đây là các dịch vụ thương mại gắn với hạ tầng cloud của từng nhà cung cấp. Trong JupyterHub, quy trình mặc định chưa có chức năng đề xuất profile tài nguyên và container image dựa trên mô tả công việc. Khoảng trống mà đề tài hướng đến là một extension mã nguồn mở tích hợp trực tiếp vào JupyterHub, có thể triển khai trên hạ tầng riêng của trường đại học hoặc doanh nghiệp. Đề tài không khẳng định đây là extension đầu tiên trên thế giới.}}
+\end{frame}
+\begin{frame}[t]{Research Objective}
+\vspace{.12cm}
+\begin{columns}[T,onlytextwidth]\begin{column}{.48\textwidth}\textbf{User workload}\begin{itemize}
+\item Train an image classifier
+\item Use PyTorch
+\end{itemize}
+\end{column}\begin{column}{.48\textwidth}\textbf{Launch configuration}\begin{itemize}
+\item CPU, memory, GPU
+\item Container image
+\end{itemize}
+\end{column}\end{columns}\medskip\begin{block}{Intent Spawner}Recommend an approved resource profile and software image from a workload description.\end{block}
+\source{\href{https://doi.org/10.1007/978-0-387-85820-3_6}{Felfernig et al., 2011}}
+\note{\vn{Khoảng cách nằm ở cách diễn đạt: người dùng nói mục tiêu tính toán và thư viện, hệ thống cần thông số cụ thể và image. Đề tài gợi ý một cặp profile và image trước khi khởi chạy, dựa trên danh mục được duyệt. Đây là hỗ trợ quyết định, không phải dự đoán chính xác bộ nhớ hoặc thay thế người dùng.}}
+\end{frame}
+\section{Proposed Method}
+\begin{frame}[t]{Baseline Workflow}
+\vspace{.12cm}
+\launchflow{Static profile list}{Small / Medium / Large}{manual decision point}
+\begin{itemize}
+\item User selects a resource profile (B0).
+\item KubeSpawner submits the Pod specification.
+\item Kubernetes schedules and starts the Pod.
+\end{itemize}
+
+\source{\href{https://z2jh.jupyter.org/en/latest/administrator/architecture.html}{Z2JH architecture}; \href{https://jupyterhub-kubespawner.readthedocs.io/en/latest/spawner.html}{KubeSpawner docs}}
+\note{\vn{Sơ đồ minh họa luồng Z2JH mặc định với ba profile Small, Medium và Large. Trong B0, người dùng chỉ chọn một profile do quản trị viên cung cấp, không chọn image riêng. Hub quản lý đăng nhập và spawner; proxy chuyển lưu lượng khi server đã chạy. KubeSpawner dùng cấu hình do quản trị viên định nghĩa để tạo Pod spec với requests và limits; Kubernetes API nhận spec, scheduler chọn node phù hợp theo requests và notebook Pod được khởi chạy.}}
+\end{frame}
+\begin{frame}[t]{Extended Workflow}
+\vspace{.12cm}
+\launchflow{Intent Spawner}{intent $\to$ approved profile}{preview + confirmation}
+\begin{itemize}
+\item Recommendation before Pod creation.
+\item User confirmation; unchanged Kubernetes scheduling.
+\end{itemize}
+
+\source{\href{https://doi.org/10.1145/3290605.3300233}{Amershi et al., 2019}; \href{https://jupyterhub-kubespawner.readthedocs.io/en/latest/spawner.html}{KubeSpawner docs}}
+\note{\vn{So với B0, Intent Spawner chèn khâu mô tả công việc, gợi ý cặp được phép và xác nhận. Quản trị viên vẫn định nghĩa các profile và limits. Sau khi người dùng xác nhận, luồng KubeSpawner, Kubernetes API, scheduler và Notebook Pod giữ nguyên. Hệ thống không thay đổi bộ lập lịch Kubernetes. Việc giữ quyền lựa chọn và sửa đề xuất phù hợp với hướng dẫn tương tác người dùng và AI của Amershi.}}
+\end{frame}
+\begin{frame}[t]{Intent Spawner Architecture}
+\vspace{.12cm}
+\widefig{pipeline}\begin{itemize}
+\item Input: workload description; optional code and size hint.
+\item Output: ranked profile--image pairs for policy validation.
+\end{itemize}
+
+\source{\href{https://doi.org/10.1007/978-0-387-85820-3_6}{Felfernig et al., 2011}; \href{https://doi.org/10.1145/3290605.3300233}{Amershi et al., 2019}}
+\note{\vn{Pipeline gồm trích xuất yêu cầu, truy hồi ứng viên, lọc và xếp hạng, kiểm tra chính sách, xem trước, xác nhận và áp dụng. Tách độ liên quan khỏi tính khả thi vì một image có từ khóa đúng vẫn có thể thiếu RAM. Profile và image được chọn từ danh mục do quản trị viên phê duyệt; pre-spawn hook xác minh lựa chọn đã lưu thay vì chạy lại suy luận.}}
+\end{frame}
+\begin{frame}[t]{Intent Extractor}
+\vspace{.12cm}
+\textbf{Input:} User workload description.\medskip\begin{columns}[T,onlytextwidth]\begin{column}{.48\textwidth}\textbf{Local NLP (rule-based)}\begin{itemize}
+\item Rule-based extraction
+\item Repeatable; offline
+\item Limited coverage of unfamiliar wording
+\end{itemize}
+\end{column}\begin{column}{.48\textwidth}\textbf{External LLM (language model)}\begin{itemize}
+\item Schema-guided extraction
+\item Flexible wording
+\item Latency and service dependency
+\end{itemize}
+\end{column}\end{columns}\medskip\textbf{Output:} StructuredIntent
+\begin{itemize}
+\item Task type; required and preferred libraries
+\item Required, preferred and forbidden features
+\item GPU requirement; minimum CPU and RAM
+\item Dataset size (if stated); extraction provenance
+\end{itemize}
+\source{\href{https://aclanthology.org/N18-3010/}{Chiticariu et al., 2018}; \href{https://aclanthology.org/2023.findings-emnlp.710/}{Ma et al., 2023}; \href{https://aclanthology.org/N18-2118/}{Goo et al., 2018}}
+\note{\vn{NLP là xử lý ngôn ngữ tự nhiên; LLM là mô hình ngôn ngữ lớn. Hai nhánh nhận mô tả công việc và trả về cùng một StructuredIntent, gồm loại tác vụ, thư viện bắt buộc hoặc ưu tiên, tính năng bắt buộc, ưu tiên hoặc bị cấm, yêu cầu GPU, CPU và RAM tối thiểu, kích thước dữ liệu nếu có, cùng thông tin nguồn trích xuất. Các trường chưa được nêu có thể để trống. Luận văn còn hỗ trợ ngữ cảnh mã và gợi ý kích thước tùy chọn; slide này chỉ minh họa đầu vào chính. Hai nhánh không tự quyết định cấu hình. Local là mặc định vì từ vựng kỹ thuật hữu hạn, chạy offline và dễ kiểm tra; LLM là tùy chọn để xử lý cách diễn đạt ngoài luật. Ma và cộng sự chỉ ra LLM few-shot không mặc nhiên tốt hơn mô hình được huấn luyện cho extraction. LLM có kiểm tra schema nhưng vẫn có thể hiểu sai.}}
+\end{frame}
+\begin{frame}[t]{Local NLP (Rule-based Extraction)}
+\vspace{.12cm}
+\widefig{local}
+\begin{itemize}
+\item Known technical vocabulary and fixed output fields.
+\item Rule-based extraction of requirements and exclusions, beyond keyword matching.
+\item No labeled training data required, unlike fine-tuned BERT.
+\item Offline and repeatable extraction, unlike external LLMs.
+\end{itemize}
+\source{\href{https://aclanthology.org/N18-3010/}{Chiticariu et al., 2018}; \href{https://aclanthology.org/S12-1035/}{Morante and Blanco, 2012}; \href{https://aclanthology.org/2023.ranlp-1.54/}{Hardalov et al., 2023}; \href{https://aclanthology.org/2023.findings-emnlp.710/}{Ma et al., 2023}}
+\note{\vn{Em chọn NLP dựa trên luật vì bài toán có từ vựng kỹ thuật tương đối hữu hạn, chẳng hạn pandas, PyTorch, CPU, GPU, RAM, và các trường đầu ra StructuredIntent đã được xác định trước. Do đó có thể xây dựng từ điển và luật trích xuất mà không cần huấn luyện mô hình. Khác với tìm từ khóa đơn thuần, các luật NLP phân biệt yêu cầu và loại trừ: trong ví dụ trên, without a GPU nghĩa là không dùng GPU. SystemT của IBM là tiền lệ trích xuất thông tin theo luật; Morante và Blanco nghiên cứu phạm vi phủ định. So với BERT fine-tune, phương pháp này không cần dữ liệu gán nhãn theo schema. So với LLM bên ngoài, phương pháp chạy offline, cho kết quả nhất quán với cùng đầu vào và bộ luật. Đây là lý do phù hợp với yêu cầu thiết kế của Intent Spawner, không phải khẳng định độ chính xác cao hơn BERT hay LLM. Hạn chế về cách diễn đạt ngoài luật đã nêu ở slide trước.}}
+\end{frame}
+\begin{frame}[t]{Hybrid Selector}
+\vspace{.12cm}
+\par\noindent\makebox[\linewidth][c]{\includegraphics[width=.98\linewidth,height=.50\textheight,keepaspectratio]{figures/hybrid.pdf}}\par\begin{columns}[T,onlytextwidth]\begin{column}{.48\textwidth}\textbf{Sparse Retrieval (BM25)}\begin{itemize}
+\item Exact library and tool names
+\item Strong retrieval baseline
+\end{itemize}
+\end{column}\begin{column}{.48\textwidth}\textbf{Dense Retrieval}\begin{itemize}
+\item Word and character overlap
+\item Feature hashing (384 dimensions)
+\end{itemize}
+\end{column}\end{columns}
+\source{\href{https://doi.org/10.1561/1500000019}{Robertson and Zaragoza, 2009}; \href{https://datasets-benchmarks-proceedings.neurips.cc/paper_files/paper/2021/hash/65b9eea6e1cc6bb9f0cd2a47751a186f-Abstract-round2.html}{Thakur et al., 2021}; \href{https://doi.org/10.1145/1553374.1553516}{Weinberger et al., 2009}; \href{https://doi.org/10.1007/978-3-030-72113-8_10}{Gao et al., 2021}}
+\note{\vn{Đầu vào là mô tả ban đầu, yêu cầu đã trích xuất và văn bản của các cặp trong catalog. BM25 đánh điểm trùng từ khóa, thích hợp tên thư viện. BEIR trên 18 tập dữ liệu cho thấy BM25 là baseline mạnh. Kênh Dense Retrieval trong luận văn dùng signed feature hashing để tạo vector 384 chiều và cosine để so sánh; vector có thể chứa nhiều tọa độ bằng không. Đây không phải sentence embedding học ngữ nghĩa. Feature hashing giúp chạy offline và bắt chồng lấp một phần từ; có thể va chạm. Hai kênh mỗi kênh trả tối đa 10 ứng viên. Gao và cộng sự cung cấp tiền lệ kết hợp từ khóa và vector học được, chứ không trực tiếp chứng minh cấu hình hashing này tốt hơn BM25.}}
+\end{frame}
+\begin{frame}[t]{Reciprocal Rank Fusion (RRF)}
+\vspace{.12cm}
+\begin{itemize}
+\item Input: sparse and dense ranked lists.
+\item Combine ranks instead of comparing raw scores.
+\item Output: up to ten candidate pairs for filtering.
+\end{itemize}
+\medskip
+\begin{center}
+\renewcommand{\arraystretch}{1.2}
+\begin{tabular}{lccc}
+\toprule
+Candidate & BM25 & Vector & RRF\\
+\midrule
+Medium + SciPy & 1 & 2 & 0.03252\\
+Large + SciPy & 2 & 1 & 0.03252\\
+\bottomrule
+\end{tabular}
+\end{center}
+\smallskip
+{\small Equal scores: ties resolved by candidate identifier.}
+\source{\href{https://cormack.uwaterloo.ca/cormacksigir09-rrf.pdf}{Cormack et al., 2009}; \href{https://learn.microsoft.com/en-us/azure/search/hybrid-search-ranking}{Azure AI Search docs}; \href{https://doi.org/10.1145/3596512}{Bruch et al., 2024}}
+\note{\vn{BM25 và cosine có thang điểm khác nhau. RRF cộng đóng góp theo thứ hạng, tránh hiệu chỉnh điểm giữa hai kênh. Ví dụ hai cặp đổi chỗ giữa hai danh sách nên cùng điểm 0,03252; hệ thống phá hòa theo định danh ứng viên. Bài SIGIR 2009 báo cáo MAP 0,3686 so với 0,3586 của run đơn lẻ tốt nhất trên TREC Robust; Azure AI Search sử dụng RRF. Tuy nhiên Bruch và cộng sự cho thấy kết hợp điểm có thể tốt hơn khi có dữ liệu hiệu chỉnh. Em chọn RRF để thử nghiệm đơn giản, không khẳng định nó luôn thắng. Trên catalog luận văn, ablation ở phần thực nghiệm còn cho thấy BM25 tốt hơn.}}
+\end{frame}
+\begin{frame}[t]{Constraint-based Selection}
+\vspace{.12cm}
+\textbf{Example: pandas, no GPU, at least 1 GiB RAM.}\par\smallskip\noindent\makebox[\linewidth][c]{\renewcommand{\arraystretch}{1.10}\begin{tabular}{lrr}\toprule
+Pair & RAM limit & Decision\\\midrule
+Small + SciPy & 384 MiB & \alert{Reject}\\
+Medium + SciPy & 1,024 MiB & Eligible\\
+Large + SciPy & 2,048 MiB & Eligible\\\bottomrule\end{tabular}}\par\smallskip\begin{itemize}
+\item Rank eligible pairs by relevance, preferences and resource cost.
+\item Validate the selected pair; confirm before launch.
+\end{itemize}
+
+\source{\href{https://doi.org/10.1007/978-0-387-85820-3_6}{Felfernig et al., 2011}; \href{https://doi.org/10.1145/3290605.3300233}{Amershi et al., 2019}; \href{https://kubernetes.io/docs/concepts/containers/images/}{Kubernetes images docs}}
+\note{\vn{Truy hồi chỉ thể hiện độ liên quan văn bản. Trong ví dụ Small có pandas nhưng không đủ giới hạn RAM, Medium và Large đều hợp lệ. Xếp hạng xác định dựa vào độ liên quan, ưu tiên và chi phí tài nguyên chuẩn hóa; Medium có thể đứng đầu vì chi phí thấp hơn. Sau đó kiểm tra danh mục, image pin bằng digest, xác nhận và áp dụng lại cấu hình đã lưu. Các hệ số xếp hạng là lựa chọn của đồ án, không phải công thức được bài báo chứng minh tối ưu.}}
+\end{frame}
+\section{Experimental Evaluation}
+\begin{frame}[t]{Evaluation Design}
+\vspace{.12cm}
+\small\begin{tabularx}{\linewidth}{@{}lX@{}}\toprule Layer & Experiments and purpose\\\midrule Offline & 1. Recommendation quality\\ & 2. Wording robustness\\ & \textit{Agreement with reference labels}\\\midrule Live & 3. Resource allocation\\ & 4. Software compatibility and image storage\\ & \textit{Execution outcomes and measured storage}\\\midrule Simulation & 5. Cluster capacity\\ & \textit{Admission under modeled demand}\\\bottomrule\end{tabularx}
+\source{\href{https://doi.org/10.1145/963770.963772}{Herlocker et al., 2004}}
+\note{\vn{Chia ba lớp vì không thể dùng một chỉ số trả lời mọi câu hỏi. Offline kiểm tra kết quả gợi ý với nhãn, live chạy workload và kiểm tra image thật, còn simulation khảo sát sức chứa nhiều node dưới giả định. Các mẫu khác nhau nên không nhân tỷ lệ thành xác suất thành công đầu cuối. Tên thí nghiệm ở đây đánh số theo thứ tự trình bày; luận văn dùng mã lưu trữ E1, E2, E4, E5 và E4 simulation.}}
+\end{frame}
+\begin{frame}[t]{Experiment 1: Setup}
+\vspace{.12cm}
+\begin{itemize}
+\item 1,051 workload families; three wordings per family.
+\item Family-level split: 739 train / 155 dev / 157 test.
+\item 471 held-out requests; targets from profiling and image metadata.
+\end{itemize}
+\medskip\textbf{Comparison:} P1 (one rule-based choice), P2 Local (NLP), P2 LLM.\par\medskip\textbf{Metrics:} preferred pair in Top-1/Top-3; first pair accepted by both reference label sets.
+\source{\href{https://proceedings.mlr.press/v202/lai23b.html}{Lai et al., 2023}; \href{https://aclanthology.org/2023.acl-long.9/}{Yin et al., 2023}; \href{https://doi.org/10.1145/963770.963772}{Herlocker et al., 2004}; \href{https://doi.org/10.1214/aos/1176344552}{Efron, 1979}}
+\note{\vn{Nguồn tác vụ từ DS-1000 và ARCADE, nhãn cấu hình do đồ án xây dựng chứ không phải nhãn gốc của bộ benchmark. Chia theo family để tránh rò rỉ biến thể cùng tác vụ. Profile ưu tiên là tier nhỏ nhất hoàn thành, tăng một tier nếu peak vượt 85\% limit và có tier kế tiếp. Top-1/Top-3 kiểm tra cặp ưu tiên; JointAccept@1 kiểm tra cả profile và image thuộc tập chấp nhận. P1 chỉ trả một ứng viên. 390/471 nhãn là Small, nên không chỉ nhìn profile accuracy.}}
+\end{frame}
+\begin{frame}[t]{Experiment 1: Results}
+\vspace{.12cm}
+\tightfig{quality}\par\smallskip\noindent\makebox[\linewidth][c]{\renewcommand{\arraystretch}{1.10}\begin{tabular}{lrrr}\toprule
+Metric & P1 & P2 Local & P2 LLM\\\midrule
+Acceptable first pair & \textbf{84.29\%} & 66.03\% & 79.19\%\\\bottomrule\end{tabular}}\par\smallskip\begin{itemize}
+\item P2 Local: best preferred-pair shortlist.
+\item P1: best acceptable first choice.
+\end{itemize}
+
+\note{\vn{P2 Local đạt 73,46\% Top-3, P1 26,33\% và P2 LLM 31,42\%. Bootstrap 10.000 lần theo 157 family, seed 42, chênh Top-3 Local trừ P1 có khoảng 95\% từ 39,07 đến 55,20 điểm phần trăm. P1 có Acceptable first pair cao nhất 84,29\%. Vì độ dài danh sách khác nhau, kết quả chứng minh lợi ích cho lựa chọn có xem xét, không chứng minh riêng thuật toán fusion tốt hơn. Các kết quả LLM có fallback.}}
+\end{frame}
+\begin{frame}[t]{Retrieval Ablation}
+\vspace{.12cm}
+\tightfig{ablation}\par\smallskip\noindent\makebox[\linewidth][c]{\renewcommand{\arraystretch}{1.10}\begin{tabular}{lrrr}\toprule
+Development & BM25 & Dense & RRF\\\midrule
+Recall@3 & \textbf{82.50\%} & 68.64\% & 77.27\%\\\bottomrule\end{tabular}}\par\smallskip\begin{itemize}
+\item BM25 alone has the highest recall among the top three.
+\end{itemize}
+
+\note{\vn{Ablation dùng tập development và đo recall trung bình theo family của các cặp chấp nhận được, khác với accuracy cặp ưu tiên ở tập held-out. BM25 dẫn đầu tại K=3. Do đó không được quy lợi ích Top-3 của P2 Local cho RRF. Tên thư viện chính xác có thể giải thích kết quả nhưng chưa được cô lập. Cần ablation có kiểm soát và thử catalog lớn hơn.}}
+\end{frame}
+\begin{frame}[t]{Experiment 2: Setup}
+\vspace{.12cm}
+\begin{itemize}
+\item 157 held-out workload families.
+\item Three variants: canonical English, noisy English, Vietnamese.
+\item Same catalog and selection methods as Experiment 1.
+\end{itemize}
+\medskip\textbf{Metrics:}\begin{itemize}
+\item First-choice acceptability by language variant.
+\item Families with a changed first choice.
+\end{itemize}
+
+\source{\href{https://aclanthology.org/2020.acl-main.442/}{Ribeiro et al., 2020}}
+\note{\vn{CheckList đề xuất kiểm thử hành vi NLP bằng biến đổi đầu vào có kiểm soát. Mỗi family có ba cách mô tả, giữ tác vụ và danh mục cố định. So sánh tỷ lệ chấp nhận từng nhóm và số family mà cặp đứng đầu đổi. Đây không phải bộ kiểm tra độc lập với thí nghiệm 1; cùng 471 request. Một lựa chọn thay đổi vẫn có thể chấp nhận được.}}
+\end{frame}
+\begin{frame}[t]{Experiment 2: Results}
+\vspace{.12cm}
+\tightfig{wording}\par\smallskip\noindent\makebox[\linewidth][c]{\renewcommand{\arraystretch}{1.10}\begin{tabular}{lrrr}\toprule
+Acceptable first pair (\%) & P1 & P2 Local & P2 LLM\\\midrule
+Canonical EN & 84.08 & 66.88 & 79.62\\
+Noisy EN & 84.08 & 64.97 & 78.34\\
+Vietnamese & 84.71 & 66.24 & 79.62\\\bottomrule\end{tabular}}\par\smallskip\small P1 leads in acceptance; P2 Local changes most often.
+\note{\vn{P1 thay đổi lựa chọn đầu tiên ở 6/157 family, P2 Local 24 và P2 LLM 10. Tỷ lệ chấp nhận tổng hợp chênh ít giữa ba nhóm; Local chênh tối đa 1,91 điểm phần trăm. P1 vừa có tỷ lệ chấp nhận cao nhất vừa ít thay đổi hơn. Không kết luận rằng hệ thống độc lập ngôn ngữ; cách viết mới có thể làm đổi cấu hình.}}
+\end{frame}
+\begin{frame}[t]{Experiment 3: Setup}
+\vspace{.12cm}
+\begin{itemize}
+\item 20 memory-workload families × 10 repeats × 4 policies.
+\item 800 Pods on one ARM64 Kubernetes node (no GPU).
+\item Same workload families under all policies.
+\end{itemize}
+\medskip\textbf{Policies:}\begin{itemize}
+\item Static Large: fixed large profile.
+\item P1 / P2 Catalog: select fixed resource tiers.
+\item P2 Dynamic: calculate requests and limits.
+\end{itemize}
+\textbf{Metrics:} completion, OOM, memory requests and peak usage.
+\source{\href{https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/}{Kubernetes docs}; \href{https://docs.kernel.org/admin-guide/cgroup-v2.html}{Heo, cgroup v2}; \href{https://research.google/pubs/large-scale-cluster-management-at-google-with-borg/}{Verma et al., 2015}}
+\note{\vn{Máy thử nghiệm MacBook M2 16 GB, OrbStack Kubernetes 1.33.9, node allocatable 8 vCPU và 7.993 MiB RAM. Static Large dùng tier lớn cố định, P1 và P2 Catalog chọn tier có sẵn, Dynamic dùng heuristic để điều chỉnh request/limit. Cgroups đo sử dụng, trạng thái termination xác định OOM. Request lấy trung bình mọi trial; usage chỉ trên Pod hoàn thành. Lặp 10 lần không tăng số loại workload.}}
+\end{frame}
+\begin{frame}[t]{Experiment 3: Results}
+\vspace{.12cm}
+\fig{memory}\begin{itemize}
+\item P2 Catalog: \textbf{44.2\% lower mean memory requests} than Static Large.
+\item Both complete 200/200 trials.
+\item P1 Catalog and P2 Dynamic have OOM failures.
+\end{itemize}
+
+\note{\vn{P2 Catalog yêu cầu trung bình 857,6 MiB, Static Large 1.536 MiB. Cả hai hoàn thành 200/200; P1 180/200 và Dynamic 190/200. P1 có request thấp hơn nhưng thất bại 20 trial; Dynamic thất bại 10 trial. P2 Catalog cân bằng tốt nhất trong tập workload này. Không nói giảm RAM thực tế 44,2\% vì đây là request dùng cho scheduling.}}
+\end{frame}
+\begin{frame}[t]{Experiment 4: Setup}
+\vspace{.12cm}
+\textbf{Software compatibility}\begin{itemize}
+\item 83 development cases; P1 vs P2 (166 selections).
+\item Check catalog declarations and executable operations.
+\item Digest-pinned images; 17 distinct capability probes.
+\end{itemize}
+\medskip\textbf{Compressed storage}\begin{itemize}
+\item Nested catalogs: 4, 8 and 16 images.
+\item Compare logical layer bytes and unique layer bytes.
+\end{itemize}
+
+\source{\href{https://github.com/opencontainers/image-spec/blob/main/descriptor.md}{OCI specification}; \href{https://kubernetes.io/docs/concepts/containers/images/}{Kubernetes images docs}; \href{https://www.usenix.org/conference/fast16/technical-sessions/presentation/harter}{Harter et al., 2016}}
+\note{\vn{Một môi trường đủ RAM chưa chắc có thư viện cần thiết. So sánh cặp image với nhãn ưu tiên, độ phủ metadata và các phép thử chạy được trong container. Nhiều case dùng chung một probe; không coi 166 lựa chọn là 166 probe độc lập. Đối với dung lượng, manifest OCI cho digest và kích thước nén; tính mỗi digest duy nhất một lần. Không đo tốc độ pull, startup hay ổ đĩa đã giải nén.}}
+\end{frame}
+\begin{frame}[t]{Experiment 4: Software Compatibility}
+\vspace{.12cm}
+\fig{compatibility}\begin{itemize}
+\item P2 has higher declared coverage: 70/83 vs 58/83.
+\item All eligible cases pass: P2 76/76; P1 65/65.
+\item Unverified cases remain outside the pass denominator.
+\end{itemize}
+
+\note{\vn{P2 chọn đúng image ưu tiên 46/83, P1 34/83. Metadata coverage tăng 12 case, khoảng 14,46 điểm phần trăm. Cả hai đạt 100\% trên các case đủ điều kiện có verdict, nhưng số case P2 được xác nhận lớn hơn. Tổng cộng 16/17 probe có kết quả pass, một kiểm tra CUDA user-space TensorFlow không có kết quả. Đây là development cases và phép thử thao tác cụ thể, không phải toàn bộ ứng dụng hoặc GPU vật lý.}}
+\end{frame}
+\begin{frame}[t]{Experiment 4: Image Storage}
+\vspace{.12cm}
+\fig{storage}\begin{itemize}
+\item 16 images: 33.67 GB logical vs 21.19 GB unique (decimal GB).
+\item \textbf{37.06\%} fewer bytes after layer deduplication.
+\item Storage benefit; startup latency not measured.
+\end{itemize}
+
+\note{\vn{Các image chia sẻ layer có cùng digest. Với 4, 8, 16 image, tỷ lệ byte trùng lần lượt 27,61\%, 30,55\%, 37,06\%. Số GB ở slide là đơn vị thập phân. Điều này cho thấy nhiều image chuyên biệt không nhất thiết nhân bản toàn bộ nội dung nén. Không suy diễn rằng thêm image không tốn dung lượng hoặc giảm thời gian khởi động; dung lượng unique vẫn tăng.}}
+\end{frame}
+\begin{frame}[t]{Experiment 5: Setup}
+\vspace{.12cm}
+\begin{itemize}
+\item 50 nodes: 20 vCPU, 40 GiB RAM, 2 GPUs each.
+\item 30 seeds; 8 hours each; 23,732 synthetic arrivals in total.
+\item Same arrivals and simplified placement rule for each policy.
+\end{itemize}
+\small\begin{tabularx}{\linewidth}{@{}lX@{}}\toprule Policy & Allocation information\\\midrule B0 static & 4 vCPU, 8 GiB, 1 GPU per session\\P1 heuristic & Fixed tiers and workload categories\\P2 peak-informed & Known family memory peaks and GPU demand\\\bottomrule\end{tabularx}
+\source{\href{https://research.google/pubs/large-scale-cluster-management-at-google-with-borg/}{Verma et al., 2015}; \href{https://www.usenix.org/conference/nsdi22/presentation/weng}{Weng et al., 2022}}
+\note{\vn{Mô phỏng 50 node, mỗi node có hai GPU. Arrival Poisson thay đổi theo thời gian với hai đỉnh, duration log-normal bị cắt ngưỡng; 30 seed 42 đến 71, tối đa 800 session/seed. Đây là arrival tổng hợp dùng peak family lưu trữ khi có, không phải replay trace bên ngoài. P2 được cấp trực tiếp peak memory p và cờ nhu cầu GPU, đặt request theo 1,2 lần p làm tròn, limit bằng 1,25 lần request. Do đó không phải chạy pipeline gợi ý từ văn bản thực tế. Chỉ so sánh các policy dưới cùng giả định.}}
+\end{frame}
+\begin{frame}[t]{Experiment 5: Results}
+\vspace{.12cm}
+\tightfig{simulation}\par\smallskip\noindent\makebox[\linewidth][c]{\renewcommand{\arraystretch}{1.10}\begin{tabular}{lrrr}\toprule
+Mean across seeds & B0 & P1 & P2\\\midrule
+Peak sessions & 100.0 & 131.1 & \textbf{143.5}\\
+Delayed arrivals & 60.0\% & 0.0\% & 0.0\%\\
+Modeled OOM & 0.00\% & 10.06\% & 0.00\%\\\bottomrule\end{tabular}}\par\smallskip\small Peak-informed P2 has the highest modeled capacity.
+\note{\vn{B0 bị giới hạn bởi 100 GPU vì mọi session đều giữ một GPU; 60\% arrival phải chờ, trung bình 13,99 phút trong nhóm bị chậm. P1 và P2 không chờ trong mô phỏng; P2 có peak trung bình 143,5. OOM của P2 là kết quả được gán theo logic mô phỏng, không phải quan sát độc lập. Vì P2 biết peak và GPU demand, kết quả là khả năng có điều kiện chứ không chứng minh throughput production hoặc chính xác dự đoán tài nguyên từ text.}}
+\end{frame}
+\section{Conclusion}
+\begin{frame}[t]{Research Findings}
+\vspace{.12cm}
+\small\begin{tabularx}{\linewidth}{@{}lX@{}}\toprule Experiment & Finding\\\midrule 1. Recommendation & P2 Local: better shortlist; P1: better first choice.\\2. Wording & P1: most stable; P2 Local: most changes.\\3. Resources & P2 Catalog: less reserved RAM than Static Large; all trials complete.\\4. Images & P2: broader coverage; shared layers reduce duplicated bytes.\\5. Simulation & Peak-informed P2: higher modeled concurrency.\\\bottomrule\end{tabularx}\medskip\begin{itemize}
+\item \textbf{Decision support, not autonomous resource allocation.}
+\end{itemize}
+
+\note{\vn{Kết luận trả lời ba câu hỏi nghiên cứu. RQ1: Local có shortlist tốt nhưng P1 chấp nhận lựa chọn đầu cao hơn; P1 cũng ổn định hơn. RQ2: P2 Catalog giảm request và hoàn thành đủ trong testbed; Dynamic vẫn gặp OOM, mô phỏng chỉ có điều kiện. RQ3: P2 tăng coverage image, layer sharing giảm byte trùng. Đóng góp là tích hợp và đánh giá các kỹ thuật đã có trước spawn, không phải thuật toán retrieval mới hay thay thế scheduler.}}
+\end{frame}
+\begin{frame}[t]{Limitations and Future Work}
+\vspace{.12cm}
+\small\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{.43\linewidth}X@{}}\toprule Limitation & Future work\\\midrule Lower first-choice acceptability than P1 & Better ranking; controlled retrieval ablation\\Limited wording and label diversity & Independently authored requests; user study\\Single-node, GPU-free testbed & Multi-node and GPU workload trials\\Peak-informed simulation & Resource estimation on unseen workloads\\Limited image probes & Larger catalogs; startup and node storage tests\\\bottomrule\end{tabularx}
+\note{\vn{Hạn chế dẫn trực tiếp đến hướng phát triển: tối ưu xếp hạng vì Top-1 còn thấp; kiểm thử với người dùng và cách diễn đạt tự nhiên độc lập; triển khai nhiều node và GPU thật; ước lượng tài nguyên trước spawn trên workload chưa thấy; mở rộng catalog và đo latency khởi động, dung lượng node. Đồ án chưa đo hành vi lựa chọn thủ công thực tế, chưa có đánh giá production và chưa chứng minh RRF vượt BM25.}}
+\end{frame}
+\begin{frame}[t]{Thank You}
+\vspace{.12cm}
+\vfill\begin{center}\LARGE Thank you for listening.\\[.5cm]\large Questions and discussion\end{center}\vfill
+\note{\vn{Em xin cảm ơn hội đồng đã lắng nghe. Em sẵn sàng trả lời câu hỏi.}}
+\end{frame}
+
+\appendix
+\setbeamertemplate{footline}{\leavevmode\hbox{\begin{beamercolorbox}[wd=\paperwidth,ht=2.5ex,dp=1ex,center]{author in head/foot}Supplementary references\end{beamercolorbox}}}
+\begin{frame}[t]{References (1/7)}
+\small
+\begin{itemize}
+\setlength{\itemsep}{.55em}
+\item \href{https://doi.org/10.1109/SC41406.2024.00076}{\textbf{Giordani et al., 2024}}. Revisiting computation for research: Practices and trends. \textit{SC24}.
+\item \href{https://researchcomputing.princeton.edu/}{\textbf{Princeton Research Computing}}. Institutional HPC usage statistics (accessed December 2026).
+\item \href{https://jupyter.org/hub}{\textbf{Project Jupyter}}. JupyterHub: open-source multi-user computing.
+\item \href{https://doi.org/10.1145/3311790.3396648}{\textbf{Stubbs et al., 2020}}. Integrating Jupyter into research computing ecosystems. \textit{ACM PEARC 2020}.
+\item \href{https://2i2c.org/blog/retrospective/}{\textbf{2i2c, 2024}}. 2024 impact report: growth in our network.
+\item \href{https://hub.jupyter.org/deploy/}{\textbf{Project Jupyter}}. Ways to deploy JupyterHub.
+\end{itemize}
+\note{\vn{Tài liệu tham khảo bổ sung để trả lời câu hỏi của hội đồng.}}
+\end{frame}
+\begin{frame}[t]{References (2/7)}
+\small
+\begin{itemize}
+\setlength{\itemsep}{.55em}
+\item \href{https://cloud.google.com/blog/products/storage-data-transfer/uc-berkeley-migrates-to-filestore-for-jupyterhub/}{\textbf{Google Cloud and UC Berkeley, 2024}}. UC Berkeley migrates to Filestore for JupyterHub.
+\item \href{https://doi.org/10.1145/2541940.2541941}{\textbf{Delimitrou and Kozyrakis, 2014}}. Quasar: Resource-efficient and QoS-aware cluster management. \textit{ASPLOS 2014}.
+\item \href{https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/}{\textbf{Kubernetes docs}}. Resource management for pods and containers. \textit{Official documentation}.
+\item \href{https://aws.amazon.com/about-aws/whats-new/2024/06/amazon-ec2-instance-type-finder-capability-aws-console/}{\textbf{AWS, 2024}}. Amazon EC2 instance type finder capability in AWS Console.
+\item \href{https://docs.cloud.google.com/compute/docs/design-with-gemini}{\textbf{Google Cloud}}. Design compute infrastructure with Compute Advisor (accessed December 2026).
+\item \href{https://jupyterhub-kubespawner.readthedocs.io/en/latest/spawner.html}{\textbf{KubeSpawner docs}}. KubeSpawner API. \textit{Official documentation}.
+\end{itemize}
+\note{\vn{Tài liệu tham khảo bổ sung để trả lời câu hỏi của hội đồng.}}
+\end{frame}
+\begin{frame}[t]{References (3/7)}
+\small
+\begin{itemize}
+\setlength{\itemsep}{.55em}
+\item \href{https://doi.org/10.1007/978-0-387-85820-3_6}{\textbf{Felfernig et al., 2011}}. Developing constraint-based recommenders. \textit{Recommender Systems Handbook, Springer, 2011}.
+\item \href{https://z2jh.jupyter.org/en/latest/administrator/architecture.html}{\textbf{Z2JH architecture}}. The JupyterHub architecture. \textit{Official documentation}.
+\item \href{https://doi.org/10.1145/3290605.3300233}{\textbf{Amershi et al., 2019}}. Guidelines for human-AI interaction. \textit{CHI 2019}.
+\item \href{https://aclanthology.org/N18-3010/}{\textbf{Chiticariu et al., 2018}}. SystemT: Declarative text understanding for enterprise. \textit{NAACL Industry Papers 2018}.
+\item \href{https://aclanthology.org/2023.findings-emnlp.710/}{\textbf{Ma et al., 2023}}. Large language model is not a good few-shot information extractor, but a good reranker for hard samples! \textit{Findings of EMNLP 2023}.
+\item \href{https://aclanthology.org/N18-2118/}{\textbf{Goo et al., 2018}}. Slot-gated modeling for joint slot filling and intent prediction. \textit{NAACL 2018}.
+\end{itemize}
+\note{\vn{Tài liệu tham khảo bổ sung để trả lời câu hỏi của hội đồng.}}
+\end{frame}
+\begin{frame}[t]{References (4/7)}
+\small
+\begin{itemize}
+\setlength{\itemsep}{.55em}
+\item \href{https://aclanthology.org/S12-1035/}{\textbf{Morante and Blanco, 2012}}. Resolving the scope and focus of negation. \textit{*SEM 2012}.
+\item \href{https://aclanthology.org/2023.ranlp-1.54/}{\textbf{Hardalov et al., 2023}}. Enriched pre-trained transformers for joint slot filling and intent detection. \textit{RANLP 2023}.
+\item \href{https://doi.org/10.1561/1500000019}{\textbf{Robertson and Zaragoza, 2009}}. The probabilistic relevance framework: BM25 and beyond. \textit{Foundations and Trends in Information Retrieval, 2009}.
+\item \href{https://datasets-benchmarks-proceedings.neurips.cc/paper_files/paper/2021/hash/65b9eea6e1cc6bb9f0cd2a47751a186f-Abstract-round2.html}{\textbf{Thakur et al., 2021}}. BEIR: A heterogeneous benchmark for zero-shot evaluation of information retrieval models. \textit{NeurIPS Datasets and Benchmarks 2021}.
+\item \href{https://doi.org/10.1145/1553374.1553516}{\textbf{Weinberger et al., 2009}}. Feature hashing for large scale multitask learning. \textit{ICML 2009}.
+\end{itemize}
+\note{\vn{Tài liệu tham khảo bổ sung để trả lời câu hỏi của hội đồng.}}
+\end{frame}
+\begin{frame}[t]{References (5/7)}
+\small
+\begin{itemize}
+\setlength{\itemsep}{.55em}
+\item \href{https://doi.org/10.1007/978-3-030-72113-8_10}{\textbf{Gao et al., 2021}}. Complement lexical retrieval model with semantic residual embeddings. \textit{ECIR 2021}.
+\item \href{https://cormack.uwaterloo.ca/cormacksigir09-rrf.pdf}{\textbf{Cormack et al., 2009}}. Reciprocal rank fusion outperforms Condorcet and individual rank learning methods. \textit{SIGIR 2009}.
+\item \href{https://learn.microsoft.com/en-us/azure/search/hybrid-search-ranking}{\textbf{Azure AI Search docs}}. Relevance scoring in hybrid search using reciprocal rank fusion (RRF). \textit{Microsoft Learn}.
+\item \href{https://doi.org/10.1145/3596512}{\textbf{Bruch et al., 2024}}. An analysis of fusion functions for hybrid retrieval. \textit{ACM TOIS, 2024}.
+\item \href{https://kubernetes.io/docs/concepts/containers/images/}{\textbf{Kubernetes images docs}}. Images. \textit{Official documentation}.
+\end{itemize}
+\note{\vn{Tài liệu tham khảo bổ sung để trả lời câu hỏi của hội đồng.}}
+\end{frame}
+\begin{frame}[t]{References (6/7)}
+\small
+\begin{itemize}
+\setlength{\itemsep}{.55em}
+\item \href{https://doi.org/10.1145/963770.963772}{\textbf{Herlocker et al., 2004}}. Evaluating collaborative filtering recommender systems. \textit{ACM TOIS, 2004}.
+\item \href{https://proceedings.mlr.press/v202/lai23b.html}{\textbf{Lai et al., 2023}}. DS-1000: A natural and reliable benchmark for data science code generation. \textit{ICML 2023}.
+\item \href{https://aclanthology.org/2023.acl-long.9/}{\textbf{Yin et al., 2023}}. Natural language to code generation in interactive data science notebooks. \textit{ACL 2023}.
+\item \href{https://doi.org/10.1214/aos/1176344552}{\textbf{Efron, 1979}}. Bootstrap methods: Another look at the jackknife. \textit{Annals of Statistics, 1979}.
+\item \href{https://aclanthology.org/2020.acl-main.442/}{\textbf{Ribeiro et al., 2020}}. Beyond accuracy: Behavioral testing of NLP models with CheckList. \textit{ACL 2020}.
+\end{itemize}
+\note{\vn{Tài liệu tham khảo bổ sung để trả lời câu hỏi của hội đồng.}}
+\end{frame}
+\begin{frame}[t]{References (7/7)}
+\small
+\begin{itemize}
+\setlength{\itemsep}{.55em}
+\item \href{https://docs.kernel.org/admin-guide/cgroup-v2.html}{\textbf{Heo, cgroup v2}}. Control group v2. \textit{Linux kernel documentation}.
+\item \href{https://research.google/pubs/large-scale-cluster-management-at-google-with-borg/}{\textbf{Verma et al., 2015}}. Large-scale cluster management at Google with Borg. \textit{EuroSys 2015}.
+\item \href{https://github.com/opencontainers/image-spec/blob/main/descriptor.md}{\textbf{OCI specification}}. OCI content descriptors. \textit{OCI Image Format Specification}.
+\item \href{https://www.usenix.org/conference/fast16/technical-sessions/presentation/harter}{\textbf{Harter et al., 2016}}. Slacker: Fast distribution with lazy Docker containers. \textit{USENIX FAST 2016}.
+\item \href{https://www.usenix.org/conference/nsdi22/presentation/weng}{\textbf{Weng et al., 2022}}. MLaaS in the wild: Workload analysis and scheduling in large-scale heterogeneous GPU clusters. \textit{USENIX NSDI 2022}.
+\end{itemize}
+\note{\vn{Tài liệu tham khảo bổ sung để trả lời câu hỏi của hội đồng.}}
+\end{frame}
+\end{document}
