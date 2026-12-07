@@ -1,0 +1,17 @@
+# Overlay for an existing Zero to JupyterHub release using KubeSpawner.
+hub:
+  extraEnv:
+    PYTHONPATH: /opt/intent-spawner
+  extraVolumes:
+    - name: recommender-runtime
+      configMap:
+        name: intent-spawner-recommender
+  extraVolumeMounts:
+    - name: recommender-runtime
+      mountPath: /opt/intent-spawner/recommender
+      readOnly: true
+  extraConfig:
+    00-context-aware-recommender: |
+      from recommender.jupyterhub_integration import install_jupyterhub
+
+      globals().update(install_jupyterhub(c))

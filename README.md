@@ -68,8 +68,8 @@ To deploy or switch methods on a running local Kubernetes cluster (namespace `z2
 # 1. Baseline (B0: Small / Medium / Large static manual selection)
 bash scripts/install-baseline.sh
 
-# 2. Heuristic Recommender (P1: Fast rule-based matcher)
-bash scripts/install-proposed.sh
+# 2. Heuristic Recommender (P1, the default when BACKEND_VALUES is unset)
+BACKEND_VALUES=helm/recommender-rule-based-values.yaml bash scripts/install-proposed.sh
 
 # 3. Proposed Method (P2 Local: Bilingual ontology + hybrid retrieval)
 BACKEND_VALUES=helm/recommender-p2-values.yaml bash scripts/install-proposed.sh
